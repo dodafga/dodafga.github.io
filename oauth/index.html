@@ -1,1 +1,236 @@
-placeholder
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Google 授權 · 取得 refresh token</title>
+<style>
+:root{--steel:#7A848D;--sand:#DBD4C6;--mint:#CCD2CC;--ink:#23272B;--ink2:#4A5056;--muted:#8A9096;--line:#E6E4DF;--bg:#F4F3F0;--ok:#5F7A63;--err:#976666;--warn:#8A6A2F}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6}
+header{background:var(--steel);color:#fff;padding:12px 16px}
+.hw{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:11px}
+.lg{width:36px;height:36px;border-radius:10px;background:var(--sand);color:#3A3F44;display:flex;align-items:center;justify-content:center;font-weight:800}
+h1{font-size:16.5px;margin:0}
+.sub{font-size:11.5px;color:#DDE1E4}
+.wrap{max-width:720px;margin:0 auto;padding:18px 16px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+.ch{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.ch h2{font-size:14.5px;margin:0}
+.cb{padding:16px}
+.st{width:20px;height:20px;flex:0 0 20px;border-radius:50%;background:var(--mint);color:#3A3F44;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center}
+p{margin:0 0 10px}
+.muted{color:var(--muted);font-size:13px}
+ol{padding-left:20px;margin:0}
+li{margin-bottom:8px;font-size:13.5px}
+code{background:#EFEEEB;padding:1.5px 6px;border-radius:5px;font-size:12px;font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+.btn{font-family:inherit;font-size:14px;font-weight:700;padding:11px 18px;border-radius:10px;border:1px solid var(--steel);background:var(--steel);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.gh{background:#fff;color:var(--ink2);border-color:var(--line)}
+.btn.sm{font-size:12.5px;padding:7px 12px;border-radius:8px}
+.out{display:none;margin-top:14px;padding:13px;border-radius:10px;font-size:12.5px;background:#F2F5F9;border:1px solid var(--line);word-break:break-all;line-height:1.75}
+.out.on{display:block}
+.out.ok{background:#EDF3EE;border-color:#D3DED5;color:#3F5A44}
+.out.bad{background:#FBF1F0;border-color:#EBD3D1;color:#8A4A45}
+.out.warn{background:#FBF6EA;border-color:#EADFC4;color:var(--warn)}
+.tok{display:block;margin:9px 0;padding:11px 12px;background:#fff;border:1px dashed #C9C5BE;border-radius:8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;user-select:all;line-height:1.7}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.note{font-size:12.5px;background:#FBF6EA;border:1px solid #EADFC4;color:var(--warn);border-radius:10px;padding:11px 13px;line-height:1.7}
+.note b{color:#6E5320}
+.hide{display:none!important}
+.sp{width:13px;height:13px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+label{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin-bottom:5px}
+input[type=password],input[type=text]{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#FCFCFB;color:var(--ink)}
+input:focus{outline:none;border-color:var(--steel);background:#fff}
+</style>
+</head>
+<body>
+<header><div class="hw"><div class="lg">授</div><div><h1>Google 授權 · 取得 refresh token</h1><div class="sub">營造助手 · 一次性工具</div></div></div></header>
+<div class="wrap">
+
+<div class="card">
+  <div class="ch"><span class="st">1</span><h2>確認重新導向 URI 已登記</h2></div>
+  <div class="cb">
+    <p class="muted">這個網址必須先加進 Google Cloud Console 的「已授權的重新導向 URI」，否則會出現 <code>redirect_uri_mismatch</code>。</p>
+    <div class="tok" id="ruri">—</div>
+    <div class="row"><button class="btn gh sm" id="copyUri" type="button">複製 URI</button></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ch"><span class="st">2</span><h2>貼上 Client Secret</h2></div>
+  <div class="cb">
+    <p class="muted">為了不讓密鑰被寫進公開的 repo，本頁不內建 Client Secret。請從 Google Cloud Console 複製後貼在這裡，只存在你這個瀏覽器分頁的 sessionStorage，關掉就消失。</p>
+    <label for="sec">Client Secret（GOCSPX- 開頭）</label>
+    <input type="password" id="sec" placeholder="GOCSPX-..." autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button class="btn gh sm" id="toggleSec" type="button">顯示</button>
+      <span class="muted" id="secState">尚未輸入</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ch"><span class="st">3</span><h2>授權並取得 refresh token</h2></div>
+  <div class="cb">
+    <ol>
+      <li>按下方按鈕，會跳到 Google 授權畫面。</li>
+      <li>用你平常存施工照片的那個 Google 帳號登入。</li>
+      <li>同意「查看及管理這個應用程式建立或開啟的 Drive 檔案」。</li>
+      <li>回到本頁後，refresh token 會直接顯示在下方。</li>
+    </ol>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="go" type="button">前往 Google 授權</button>
+      <button class="btn gh hide" id="again" type="button">重新授權</button>
+    </div>
+    <div class="out" id="out"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ch"><span class="st">4</span><h2>把 refresh token 交給我</h2></div>
+  <div class="cb"><p class="muted" style="margin:0">把上面那串 refresh token 貼到聊天給我，我會寫進 Supabase Edge Function 的伺服器端環境變數。前端程式碼不會出現它。</p></div>
+</div>
+
+<div class="note"><b>安全提醒：</b>Client Secret 只在你自己的瀏覽器裡暫存，不會上傳到任何伺服器，也不會寫進 repo（GitHub 的 secret 掃描會直接擋下）。本頁已設 <code>noindex</code>，不會被搜尋引擎收錄。</div>
+
+</div>
+<script>
+(function(){
+"use strict";
+var SCOPE="https://www.googleapis.com/auth/drive.file";
+var AUTH="https://accounts.google.com/o/oauth2/v2/auth";
+var TOKEN="https://oauth2.googleapis.com/token";
+var SK="oauth-tool-state";
+var SS="oauth-tool-secret";
+var $=function(i){return document.getElementById(i)};
+var out=$("out"),go=$("go"),again=$("again"),secEl=$("sec"),secState=$("secState");
+var CID="";
+
+function ruri(){
+  var p=location.pathname.replace(/index\.html$/,"");
+  if(p.charAt(p.length-1)!=="/")p+="/";
+  return location.origin+p;
+}
+function show(k,h){out.className="out on"+(k?" "+k:"");out.innerHTML=h}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function copy(t,b){
+  var done=function(){var o=b.textContent;b.textContent="已複製";setTimeout(function(){b.textContent=o},1400)};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb)}else{fb()}
+  function fb(){var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy");done()}catch(e){}document.body.removeChild(a)}
+}
+
+var R=ruri();
+$("ruri").textContent=R;
+$("copyUri").addEventListener("click",function(){copy(R,this)});
+
+// Client Secret：只存在 sessionStorage
+try{var sv=sessionStorage.getItem(SS);if(sv){secEl.value=sv}}catch(e){}
+function syncSec(){
+  var v=secEl.value.trim();
+  try{ if(v) sessionStorage.setItem(SS,v); else sessionStorage.removeItem(SS); }catch(e){}
+  secState.textContent = v ? ("已輸入（"+v.length+" 字元）") : "尚未輸入";
+}
+secEl.addEventListener("input",syncSec);
+syncSec();
+$("toggleSec").addEventListener("click",function(){
+  if(secEl.type==="password"){secEl.type="text";this.textContent="隱藏"}
+  else{secEl.type="password";this.textContent="顯示"}
+});
+
+// Client ID：從既有的 assets/gdrive.js 讀取，避免在本檔重複寫死
+function loadClientId(){
+  return fetch("../assets/gdrive.js",{cache:"no-store"})
+    .then(function(r){return r.text()})
+    .then(function(t){
+      var m=t.match(/([0-9]{6,}-[a-z0-9]+\.apps\.googleusercontent\.com)/i);
+      if(!m) throw new Error("在 assets/gdrive.js 找不到 client ID");
+      CID=m[1];
+      return CID;
+    });
+}
+
+function start(){
+  var sec=secEl.value.trim();
+  if(!sec){show("warn","<b>請先貼上 Client Secret</b><br>在上面第 2 步填入 <code>GOCSPX-</code> 開頭的字串，再按授權。");secEl.focus();return}
+  if(!CID){show("warn","正在讀取 Client ID，請稍候再按一次…");loadClientId().catch(function(e){show("bad","<b>讀不到 Client ID</b><br>"+esc(e.message))});return}
+  var st=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  try{sessionStorage.setItem(SK,st)}catch(e){}
+  location.href=AUTH+"?"+[
+    "client_id="+encodeURIComponent(CID),
+    "redirect_uri="+encodeURIComponent(R),
+    "response_type=code",
+    "scope="+encodeURIComponent(SCOPE),
+    "access_type=offline",
+    "prompt=consent",
+    "include_granted_scopes=true",
+    "state="+encodeURIComponent(st)
+  ].join("&");
+}
+go.addEventListener("click",start);
+again.addEventListener("click",start);
+
+loadClientId().catch(function(e){
+  show("bad","<b>讀不到 Client ID</b><br>"+esc(e.message)+"<br><span class='muted'>請確認本頁位於網站的 /oauth/ 路徑下，且 assets/gdrive.js 可正常載入。</span>");
+});
+
+var q=new URLSearchParams(location.search);
+var code=q.get("code"),err=q.get("error"),state=q.get("state");
+
+if(err){
+  go.classList.add("hide");again.classList.remove("hide");
+  show("bad","<b>授權未完成</b><br>"+esc(err)+(q.get("error_description")?"<br>"+esc(q.get("error_description")):"")+"<br><span class='muted'>若是 access_denied，代表你在授權畫面按了取消。</span>");
+  return;
+}
+if(!code)return;
+
+var saved="";
+try{saved=sessionStorage.getItem(SK)||""}catch(e){}
+if(saved&&state&&saved!==state){
+  go.classList.add("hide");again.classList.remove("hide");
+  show("bad","<b>狀態驗證失敗</b><br>這次回呼的 state 與本頁發出的不一致，已中止。<br><span class='muted'>請按「重新授權」再試一次。</span>");
+  return;
+}
+
+var sec=secEl.value.trim();
+if(!sec){
+  go.classList.add("hide");again.classList.remove("hide");
+  show("warn","<b>還缺 Client Secret</b><br>授權已完成，但換 token 需要 Client Secret。請在第 2 步貼上後，按「重新授權」再走一次（Google 會直接放行，不會再問）。");
+  return;
+}
+
+go.disabled=true;
+go.innerHTML='<span class="sp"></span> 正在換取 token…';
+show("","正在向 Google 換取 refresh token，請稍候…");
+
+var body=new URLSearchParams({code:code,client_id:CID,client_secret:sec,redirect_uri:R,grant_type:"authorization_code"});
+
+fetch(TOKEN,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString()})
+.then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}return{ok:r.ok,status:r.status,json:j}})})
+.then(function(res){
+  go.disabled=false;go.textContent="前往 Google 授權";again.classList.remove("hide");
+  if(!res.ok||!res.json){
+    var m=res.json&&res.json.error?res.json.error:("HTTP "+res.status);
+    var d=res.json&&res.json.error_description?res.json.error_description:"";
+    show("bad","<b>換取 token 失敗</b><br><code>"+esc(m)+"</code>"+(d?"<br>"+esc(d):"")+"<br><span class='muted'>常見原因：重新導向 URI 沒登記、Client Secret 有誤、或授權碼已過期（請重新授權）。</span>");
+    return;
+  }
+  var j=res.json;
+  if(!j.refresh_token){
+    show("warn","<b>沒有拿到 refresh token</b><br>Google 只在「第一次同意」時發 refresh token。你之前已經授權過這個應用程式，所以這次只回了 access token。<br><br>解法：到 <a href='https://myaccount.google.com/permissions' target='_blank' rel='noopener'>Google 帳號權限頁</a> 移除本應用程式的存取權，再按下方「重新授權」。");
+    return;
+  }
+  show("ok","<b>✅ 已取得 refresh token</b><br><span class='muted'>複製下面這串，貼到聊天給我。</span><span class='tok' id='tk'>"+esc(j.refresh_token)+"</span><div class='row'><button class='btn sm' id='copyTok' type='button'>複製 refresh token</button></div><p class='muted' style='margin-top:12px'>範圍："+esc(j.scope||SCOPE)+"<br>access token 已取得（"+(j.expires_in?esc(j.expires_in)+" 秒後到期":"有效")+"，本頁不保存）</p>");
+  $("copyTok").addEventListener("click",function(){copy(j.refresh_token,this)});
+  try{history.replaceState(null,"",R);sessionStorage.removeItem(SK)}catch(e){}
+})
+.catch(function(e){
+  go.disabled=false;go.textContent="前往 Google 授權";again.classList.remove("hide");
+  show("bad","<b>連線失敗</b><br>"+esc(e&&e.message?e.message:"無法連到 Google")+"<br><span class='muted'>可能是網路或瀏覽器擴充功能阻擋。請重試。</span>");
+});
+})();
+</script>
+</body>
+</html>

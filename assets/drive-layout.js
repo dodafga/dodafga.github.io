@@ -8,10 +8,10 @@
 
   var BREAK = 1024;          // 桌機門檻
   var STEPS = [
-    { key: "s1", n: 1, title: "設定查驗人員與日期", sub: "先確認今天誰查驗、誰監造" },
-    { key: "s2", n: 2, title: "單支樁號查驗紀錄", sub: "一支一支做，樁位資料在這裡輸入" },
-    { key: "s3", n: 3, title: "照片上傳", sub: "拍照或從相簿選，確認後上傳" },
-    { key: "s4", n: 4, title: "輸入資料", sub: "歸檔日期、樁號、浮水印與雲端" }
+    { key: "s1", n: 1, title: "設定查驗人員與日期", short: "人員日期", sub: "先確認今天誰查驗、誰監造" },
+    { key: "s2", n: 2, title: "單支樁號查驗紀錄", short: "樁號紀錄", sub: "一支一支做，樁位資料在這裡輸入" },
+    { key: "s3", n: 3, title: "照片上傳", short: "照片上傳", sub: "拍照或從相簿選，確認後上傳" },
+    { key: "s4", n: 4, title: "輸入資料", short: "輸入資料", sub: "歸檔日期、樁號、浮水印與雲端" }
   ];
 
   var state = { mode: "", step: 0, cards: {}, built: false };
@@ -88,7 +88,7 @@
       b.className = "dl-st";
       b.setAttribute("role", "tab");
       b.setAttribute("data-dl-go", String(i));
-      b.innerHTML = '<span class="n">' + s.n + '</span><span class="t">' + s.title + "</span>";
+      b.innerHTML = '<span class="n">' + s.n + '</span><span class="t">' + (s.short || s.title) + "</span>";
       b.addEventListener("click", function () { go(i); });
       bar.appendChild(b);
     });

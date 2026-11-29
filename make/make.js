@@ -4,7 +4,7 @@
  * 三個區塊：
  *   1 查驗單  → 產生 .docx（FormBuilder + form/template.docx）
  *   2 相片表  → 產生 .docx（PhotoBuilder + photo/template.docx）
- *   3 附件    → 產生 .xlsx（AttXlsx + att-template.xlsx），與查驗單一起勾選
+ *   3 附件    → 產生 .xlsx（AttXlsx + att-template.js 內嵌範本），與查驗單一起勾選
  *
  * 附件第一列自動帶入查驗單的契約項次與契約名稱，因此兩者永遠一致。
  */
@@ -61,7 +61,11 @@
   var cForm = {}, cPhoto = {}, cAtt = {};
   function loadFormTpl() { return loadBuf('../form/template.docx', cForm); }
   function loadPhotoTpl() { return loadBuf('../photo/template.docx', cPhoto); }
-  function loadAttTpl() { return loadBuf('att-template.xlsx', cAtt); }
+  function loadAttTpl() {
+    if (cAtt.v) return Promise.resolve(cAtt.v);
+    if (!window.AttTemplate) return Promise.reject(new Error('缺少 att-template.js'));
+    return window.AttTemplate.buffer().then(function (b) { cAtt.v = b; return b; });
+  }
 
   /* ---------------- 狀態 ---------------- */
 

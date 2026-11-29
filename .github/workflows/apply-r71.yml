@@ -1,0 +1,35 @@
+name: apply-r71
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-r71.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and write
+        run: |
+          curl -fsSL -o assets/pile-measure.js "https://h.uguu.se/BMRUnddHfOMP.js"
+          wc -c assets/pile-measure.js
+          md5sum assets/pile-measure.js
+          test "$(md5sum assets/pile-measure.js | cut -d' ' -f1)" = "ba2c8175ae58308887c83c78baeffaa4"
+          node --check assets/pile-measure.js
+          echo SYNTAX_OK
+      - name: Commit and push
+        run: |
+          git config user.name agent
+          git config user.email agent@local
+          git add assets/pile-measure.js
+          git commit -m "drive: pile-measure mobile input (next-key, compact layout, keyboard avoidance)"
+          git push origin main
+      - name: Remove this workflow
+        run: |
+          git rm -q .github/workflows/apply-r71.yml
+          git commit -m "chore: remove one-off apply-r71 workflow"
+          git push origin main

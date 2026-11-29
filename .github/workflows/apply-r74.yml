@@ -14,13 +14,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
           P=".github/workflows/apply-r74.yml"
           SHA=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/${{ github.repository }}/contents/$P?ref=main" \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['sha'])")
-          curl -s -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
+          echo "sha=$SHA"
+          curl -s -w "\nHTTP=%{http_code}\n" -X DELETE \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/json" \
             -d "{\"message\":\"chore: remove one-off apply-r74\",\"sha\":\"$SHA\"}" \
             "https://api.github.com/repos/${{ github.repository }}/contents/$P"
-          echo deleted

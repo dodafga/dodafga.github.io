@@ -44,6 +44,11 @@ code{background:#EFEEEB;padding:1.5px 6px;border-radius:5px;font-size:12px;font-
 label{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin-bottom:5px}
 input[type=password],input[type=text]{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#FCFCFB;color:var(--ink)}
 input:focus{outline:none;border-color:var(--steel);background:#fff}
+.chk{margin-top:9px;font-size:12.5px;padding:8px 11px;border-radius:8px;line-height:1.6;word-break:break-all}
+.chk.ok{background:#EDF3EE;border:1px solid #D3DED5;color:#3F5A44}
+.chk.bad{background:#FBF1F0;border:1px solid #EBD3D1;color:#8A4A45}
+.chk.warn{background:#FBF6EA;border:1px solid #EADFC4;color:var(--warn)}
+.urlbox{margin-top:9px;padding:11px 12px;background:#FCFCFB;border:1px solid var(--line);border-radius:9px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;word-break:break-all;line-height:1.7;color:var(--ink2);max-height:160px;overflow:auto}
 </style>
 </head>
 <body>
@@ -60,11 +65,21 @@ input:focus{outline:none;border-color:var(--steel);background:#fff}
 </div>
 
 <div class="card">
-  <div class="ch"><span class="st">2</span><h2>貼上 Client Secret</h2></div>
+  <div class="ch"><span class="st">2</span><h2>Client ID</h2></div>
+  <div class="cb">
+    <p class="muted">已預先填好，一般不用改。若你要換成別的 OAuth 用戶端，直接改這裡即可。</p>
+    <label for="cid">Client ID（結尾為 .apps.googleusercontent.com）</label>
+    <input type="text" id="cid" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="xxxxxxxxxxxx-xxxxxxxx.apps.googleusercontent.com">
+    <div class="chk" id="cidState">—</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ch"><span class="st">3</span><h2>貼上 Client Secret</h2></div>
   <div class="cb">
     <p class="muted">為了不讓密鑰被寫進公開的 repo，本頁不內建 Client Secret。請從 Google Cloud Console 複製後貼在這裡，只存在你這個瀏覽器分頁的 sessionStorage，關掉就消失。</p>
     <label for="sec">Client Secret（GOCSPX- 開頭）</label>
-    <input type="password" id="sec" placeholder="GOCSPX-..." autocomplete="off" spellcheck="false">
+    <input type="password" id="sec" placeholder="GOCSPX-..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="row">
       <button class="btn gh sm" id="toggleSec" type="button">顯示</button>
       <span class="muted" id="secState">尚未輸入</span>
@@ -73,9 +88,12 @@ input:focus{outline:none;border-color:var(--steel);background:#fff}
 </div>
 
 <div class="card">
-  <div class="ch"><span class="st">3</span><h2>授權並取得 refresh token</h2></div>
+  <div class="ch"><span class="st">4</span><h2>檢查授權網址並前往授權</h2></div>
   <div class="cb">
-    <ol>
+    <p class="muted">下面是實際會送出的授權網址。請確認 <code>client_id=</code> 後面有值，不是空的。</p>
+    <div class="urlbox" id="authurl">—</div>
+    <div class="chk" id="cidline">—</div>
+    <ol style="margin-top:14px">
       <li>按下方按鈕，會跳到 Google 授權畫面。</li>
       <li>用你平常存施工照片的那個 Google 帳號登入。</li>
       <li>同意「查看及管理這個應用程式建立或開啟的 Drive 檔案」。</li>
@@ -84,13 +102,14 @@ input:focus{outline:none;border-color:var(--steel);background:#fff}
     <div class="row" style="margin-top:14px">
       <button class="btn" id="go" type="button">前往 Google 授權</button>
       <button class="btn gh hide" id="again" type="button">重新授權</button>
+      <button class="btn gh sm" id="copyUrl" type="button">複製授權網址</button>
     </div>
     <div class="out" id="out"></div>
   </div>
 </div>
 
 <div class="card">
-  <div class="ch"><span class="st">4</span><h2>把 refresh token 交給我</h2></div>
+  <div class="ch"><span class="st">5</span><h2>把 refresh token 交給我</h2></div>
   <div class="cb"><p class="muted" style="margin:0">把上面那串 refresh token 貼到聊天給我，我會寫進 Supabase Edge Function 的伺服器端環境變數。前端程式碼不會出現它。</p></div>
 </div>
 
@@ -103,35 +122,93 @@ input:focus{outline:none;border-color:var(--steel);background:#fff}
 var SCOPE="https://www.googleapis.com/auth/drive.file";
 var AUTH="https://accounts.google.com/o/oauth2/v2/auth";
 var TOKEN="https://oauth2.googleapis.com/token";
-var SK="oauth-tool-state";
-var SS="oauth-tool-secret";
+var DEFAULT_CID="401815954786-jn3vqu7riudvpcmvirl17rhsa4tp0mgp.apps.googleusercontent.com";
+var K_CID="oauth-tool-cid", K_SEC="oauth-tool-secret", K_ST="oauth-tool-state";
+
 var $=function(i){return document.getElementById(i)};
-var out=$("out"),go=$("go"),again=$("again"),secEl=$("sec"),secState=$("secState");
-var CID="";
+var out=$("out"), go=$("go"), again=$("again");
+var cidEl=$("cid"), secEl=$("sec"), secState=$("secState"), cidState=$("cidState");
+var urlBox=$("authurl"), cidLine=$("cidline");
 
 function ruri(){
   var p=location.pathname.replace(/index\.html$/,"");
   if(p.charAt(p.length-1)!=="/")p+="/";
   return location.origin+p;
 }
-function show(k,h){out.className="out on"+(k?" "+k:"");out.innerHTML=h}
+var R=ruri();
+
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function show(k,h){out.className="out on"+(k?" "+k:"");out.innerHTML=h}
 function copy(t,b){
   var done=function(){var o=b.textContent;b.textContent="已複製";setTimeout(function(){b.textContent=o},1400)};
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb)}else{fb()}
   function fb(){var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy");done()}catch(e){}document.body.removeChild(a)}
 }
 
-var R=ruri();
 $("ruri").textContent=R;
 $("copyUri").addEventListener("click",function(){copy(R,this)});
 
-// Client Secret：只存在 sessionStorage
-try{var sv=sessionStorage.getItem(SS);if(sv){secEl.value=sv}}catch(e){}
+/* ---------- Client ID：獨立輸入框，預設填好 ---------- */
+try{var cv=sessionStorage.getItem(K_CID);if(cv)cidEl.value=cv}catch(e){}
+if(!cidEl.value)cidEl.value=DEFAULT_CID;
+
+function normCid(v){return String(v||"").replace(/[\s\u200b-\u200d\ufeff]/g,"").trim()}
+function cidLooksOk(v){return /^[0-9]{6,}-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(v)}
+
+function syncCid(){
+  var v=normCid(cidEl.value);
+  try{ if(v)sessionStorage.setItem(K_CID,v); else sessionStorage.removeItem(K_CID); }catch(e){}
+  if(!v){
+    cidState.className="chk bad";
+    cidState.textContent="✗ Client ID 是空的 — 送出會被 Google 拒絕（Could not determine client ID）";
+  }else if(!cidLooksOk(v)){
+    cidState.className="chk warn";
+    cidState.textContent="⚠ 格式看起來不像 Google OAuth Client ID（應為 xxxx.apps.googleusercontent.com），請再確認";
+  }else{
+    cidState.className="chk ok";
+    cidState.textContent="✓ 已填入（"+v.length+" 字元）";
+  }
+  renderUrl();
+}
+
+/* ---------- 授權網址：即時產生並顯示 ---------- */
+function buildUrl(state){
+  var cid=normCid(cidEl.value);
+  var p=new URLSearchParams();
+  p.set("client_id",cid);
+  p.set("redirect_uri",R);
+  p.set("response_type","code");
+  p.set("scope",SCOPE);
+  p.set("access_type","offline");
+  p.set("prompt","consent");
+  p.set("include_granted_scopes","true");
+  p.set("state",state||"preview");
+  return {url:AUTH+"?"+p.toString(),cid:p.get("client_id")||""};
+}
+
+function renderUrl(){
+  var b=buildUrl("preview");
+  urlBox.textContent=b.url;
+  if(!b.cid){
+    cidLine.className="chk bad";
+    cidLine.textContent="✗ client_id 參數是空的 — 這個網址送出去一定會失敗";
+  }else{
+    cidLine.className="chk ok";
+    cidLine.textContent="✓ client_id 已帶入："+b.cid;
+  }
+}
+
+cidEl.addEventListener("input",syncCid);
+cidEl.addEventListener("change",syncCid);
+syncCid();
+
+/* ---------- Client Secret ---------- */
+try{var sv=sessionStorage.getItem(K_SEC);if(sv)secEl.value=sv}catch(e){}
 function syncSec(){
   var v=secEl.value.trim();
-  try{ if(v) sessionStorage.setItem(SS,v); else sessionStorage.removeItem(SS); }catch(e){}
-  secState.textContent = v ? ("已輸入（"+v.length+" 字元）") : "尚未輸入";
+  try{ if(v)sessionStorage.setItem(K_SEC,v); else sessionStorage.removeItem(K_SEC); }catch(e){}
+  secState.textContent=v?("已輸入（"+v.length+" 字元）"):"尚未輸入";
+  secState.style.color=v?"var(--ok)":"var(--muted)";
 }
 secEl.addEventListener("input",syncSec);
 syncSec();
@@ -140,44 +217,47 @@ $("toggleSec").addEventListener("click",function(){
   else{secEl.type="password";this.textContent="顯示"}
 });
 
-// Client ID：從既有的 assets/gdrive.js 讀取，避免在本檔重複寫死
-function loadClientId(){
-  return fetch("../assets/gdrive.js",{cache:"no-store"})
-    .then(function(r){return r.text()})
-    .then(function(t){
-      var m=t.match(/([0-9]{6,}-[a-z0-9]+\.apps\.googleusercontent\.com)/i);
-      if(!m) throw new Error("在 assets/gdrive.js 找不到 client ID");
-      CID=m[1];
-      return CID;
-    });
+/* ---------- 送出前檢查 ---------- */
+function start(){
+  var cid=normCid(cidEl.value);
+  var sec=secEl.value.trim();
+
+  if(!cid){
+    show("warn","<b>Client ID 是空的，已中止</b><br>請在第 2 步填入 <code>xxxx.apps.googleusercontent.com</code> 形式的 Client ID，再按授權。");
+    cidEl.focus();
+    return;
+  }
+  if(!cidLooksOk(cid)){
+    show("warn","<b>Client ID 格式不對，已中止</b><br>目前是 <code>"+esc(cid)+"</code><br>正確格式應為 <code>數字-英數.apps.googleusercontent.com</code>。請回第 2 步確認。");
+    cidEl.focus();
+    return;
+  }
+  if(!sec){
+    show("warn","<b>還沒貼上 Client Secret，已中止</b><br>請在第 3 步填入 <code>GOCSPX-</code> 開頭的字串，再按授權。");
+    secEl.focus();
+    return;
+  }
+
+  var st=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  try{sessionStorage.setItem(K_ST,st)}catch(e){}
+
+  var b=buildUrl(st);
+  if(!b.cid){
+    show("bad","<b>授權網址沒有帶到 client_id，已中止</b><br>未送出任何請求。請重新整理本頁再試。");
+    return;
+  }
+
+  show("","正在導向 Google 授權…<br><span class='muted'>若 3 秒內沒有自動跳轉，請按 <a href='"+esc(b.url)+"'>這個連結</a>。</span>");
+  location.href=b.url;
 }
 
-function start(){
-  var sec=secEl.value.trim();
-  if(!sec){show("warn","<b>請先貼上 Client Secret</b><br>在上面第 2 步填入 <code>GOCSPX-</code> 開頭的字串，再按授權。");secEl.focus();return}
-  if(!CID){show("warn","正在讀取 Client ID，請稍候再按一次…");loadClientId().catch(function(e){show("bad","<b>讀不到 Client ID</b><br>"+esc(e.message))});return}
-  var st=Math.random().toString(36).slice(2)+Date.now().toString(36);
-  try{sessionStorage.setItem(SK,st)}catch(e){}
-  location.href=AUTH+"?"+[
-    "client_id="+encodeURIComponent(CID),
-    "redirect_uri="+encodeURIComponent(R),
-    "response_type=code",
-    "scope="+encodeURIComponent(SCOPE),
-    "access_type=offline",
-    "prompt=consent",
-    "include_granted_scopes=true",
-    "state="+encodeURIComponent(st)
-  ].join("&");
-}
 go.addEventListener("click",start);
 again.addEventListener("click",start);
+$("copyUrl").addEventListener("click",function(){copy(buildUrl("preview").url,this)});
 
-loadClientId().catch(function(e){
-  show("bad","<b>讀不到 Client ID</b><br>"+esc(e.message)+"<br><span class='muted'>請確認本頁位於網站的 /oauth/ 路徑下，且 assets/gdrive.js 可正常載入。</span>");
-});
-
+/* ---------- 回呼處理 ---------- */
 var q=new URLSearchParams(location.search);
-var code=q.get("code"),err=q.get("error"),state=q.get("state");
+var code=q.get("code"), err=q.get("error"), state=q.get("state");
 
 if(err){
   go.classList.add("hide");again.classList.remove("hide");
@@ -187,17 +267,24 @@ if(err){
 if(!code)return;
 
 var saved="";
-try{saved=sessionStorage.getItem(SK)||""}catch(e){}
+try{saved=sessionStorage.getItem(K_ST)||""}catch(e){}
 if(saved&&state&&saved!==state){
   go.classList.add("hide");again.classList.remove("hide");
   show("bad","<b>狀態驗證失敗</b><br>這次回呼的 state 與本頁發出的不一致，已中止。<br><span class='muted'>請按「重新授權」再試一次。</span>");
   return;
 }
 
-var sec=secEl.value.trim();
-if(!sec){
+var cidNow=normCid(cidEl.value);
+var secNow=secEl.value.trim();
+
+if(!cidNow){
   go.classList.add("hide");again.classList.remove("hide");
-  show("warn","<b>還缺 Client Secret</b><br>授權已完成，但換 token 需要 Client Secret。請在第 2 步貼上後，按「重新授權」再走一次（Google 會直接放行，不會再問）。");
+  show("warn","<b>還缺 Client ID</b><br>授權已完成，但換 token 需要 Client ID。請在第 2 步填入後，按「重新授權」再走一次。");
+  return;
+}
+if(!secNow){
+  go.classList.add("hide");again.classList.remove("hide");
+  show("warn","<b>還缺 Client Secret</b><br>授權已完成，但換 token 需要 Client Secret。請在第 3 步貼上後，按「重新授權」再走一次（Google 會直接放行，不會再問）。");
   return;
 }
 
@@ -205,7 +292,7 @@ go.disabled=true;
 go.innerHTML='<span class="sp"></span> 正在換取 token…';
 show("","正在向 Google 換取 refresh token，請稍候…");
 
-var body=new URLSearchParams({code:code,client_id:CID,client_secret:sec,redirect_uri:R,grant_type:"authorization_code"});
+var body=new URLSearchParams({code:code,client_id:cidNow,client_secret:secNow,redirect_uri:R,grant_type:"authorization_code"});
 
 fetch(TOKEN,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString()})
 .then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}return{ok:r.ok,status:r.status,json:j}})})
@@ -224,7 +311,7 @@ fetch(TOKEN,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlen
   }
   show("ok","<b>✅ 已取得 refresh token</b><br><span class='muted'>複製下面這串，貼到聊天給我。</span><span class='tok' id='tk'>"+esc(j.refresh_token)+"</span><div class='row'><button class='btn sm' id='copyTok' type='button'>複製 refresh token</button></div><p class='muted' style='margin-top:12px'>範圍："+esc(j.scope||SCOPE)+"<br>access token 已取得（"+(j.expires_in?esc(j.expires_in)+" 秒後到期":"有效")+"，本頁不保存）</p>");
   $("copyTok").addEventListener("click",function(){copy(j.refresh_token,this)});
-  try{history.replaceState(null,"",R);sessionStorage.removeItem(SK)}catch(e){}
+  try{history.replaceState(null,"",R);sessionStorage.removeItem(K_ST)}catch(e){}
 })
 .catch(function(e){
   go.disabled=false;go.textContent="前往 Google 授權";again.classList.remove("hide");

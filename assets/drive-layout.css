@@ -1,7 +1,7 @@
 /* ============================================================
    查驗助手 · 相片歸檔：雙版面
    桌機（>=1024px）：各區塊橫向攤開、同一畫面並排
-   手機（<1024px）：分步驟（1 人員日期 → 2 樁號紀錄 → 3 照片上傳 → 4 輸入資料）
+   手機（<1024px）：分步驟（1 人員日期 → 2 照片上傳 → 3 樁號紀錄 → 4 輸入資料）
    ============================================================ */
 
 /* ---------------- 桌機：並排 ---------------- */
@@ -19,9 +19,9 @@ main.dl-desktop > .card{
   overflow:hidden;
 }
 main.dl-desktop > .dl-s1{order:1}
-main.dl-desktop > .dl-s2{order:2}
-main.dl-desktop > .dl-s3{order:3}
-main.dl-desktop > .dl-s3b{order:4}
+main.dl-desktop > .dl-s3{order:2}
+main.dl-desktop > .dl-s3b{order:3}
+main.dl-desktop > .dl-s2{order:4}
 main.dl-desktop > .dl-s4{order:5}
 main.dl-desktop > .dl-s4b{order:6}
 main.dl-desktop > .dl-s4c{order:7;grid-column:1 / -1}

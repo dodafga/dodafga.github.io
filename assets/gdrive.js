@@ -86,14 +86,45 @@
     }));
   }
 
+  /* 動態載入 gdrive-token.js（若頁面未預先掛載）。
+     路徑由本檔自己的 script src 推導，任何子目錄頁面都適用。 */
+  var TOK_LOADING = null;
+  function loadTokenModule() {
+    if (e.GDriveToken && e.GDriveToken.getToken) return Promise.resolve(e.GDriveToken);
+    if (TOK_LOADING) return TOK_LOADING;
+    TOK_LOADING = new Promise(function (res, rej) {
+      var src = "";
+      try {
+        var me = document.currentScript;
+        if (!me) {
+          var all = document.getElementsByTagName("script");
+          for (var i = all.length - 1; i >= 0; i--) {
+            if (/gdrive\.js/.test(all[i].src || "")) { me = all[i]; break; }
+          }
+        }
+        if (me && me.src) src = me.src.replace(/gdrive\.js(\?.*)?$/, "gdrive-token.js");
+      } catch (err) {}
+      if (!src) src = "../assets/gdrive-token.js";
+      var sc = document.createElement("script");
+      sc.src = src; sc.async = !0;
+      sc.onload = function () {
+        e.GDriveToken && e.GDriveToken.getToken ? res(e.GDriveToken) : rej(new Error("TOKEN_MODULE_EMPTY"));
+      };
+      sc.onerror = function () { rej(new Error("TOKEN_MODULE_LOAD_FAILED")); };
+      document.head.appendChild(sc);
+    });
+    return TOK_LOADING;
+  }
+
   function G() {
-    if (!e.GDriveToken || !e.GDriveToken.getToken) {
+    return loadTokenModule().then(function (mod) {
+      return mod.getToken().then(function (tok) {
+        y = tok; E = mod.tokenExpiresAt ? mod.tokenExpiresAt() : 0;
+        return tok;
+      });
+    }).catch(function (err) {
       x("unauthorized", "\u5c1a\u672a\u5b8c\u6210 Google Drive \u8a2d\u5b9a");
-      return Promise.reject(new Error("NO_TOKEN_PROVIDER"));
-    }
-    return e.GDriveToken.getToken().then(function (tok) {
-      y = tok; E = e.GDriveToken.tokenExpiresAt ? e.GDriveToken.tokenExpiresAt() : 0;
-      return tok;
+      throw err;
     });
   }
 

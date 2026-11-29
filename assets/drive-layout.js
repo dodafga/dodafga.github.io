@@ -8,10 +8,10 @@
 
   var BREAK = 1024;          // 桌機門檻
   var STEPS = [
-    { key: "s1", n: 1, title: "設定查驗人員與日期", short: "人員日期", sub: "先確認今天誰查驗、誰監造" },
-    { key: "s2", n: 2, title: "單支樁號查驗紀錄", short: "樁號紀錄", sub: "一支一支做，樁位資料在這裡輸入" },
-    { key: "s3", n: 3, title: "照片上傳", short: "照片上傳", sub: "拍照或從相簿選，確認後上傳" },
-    { key: "s4", n: 4, title: "輸入資料", short: "輸入資料", sub: "歸檔日期、樁號、浮水印與雲端" }
+    { key: "s1", n: 1, title: "\u8a2d\u5b9a\u67e5\u9a57\u4eba\u54e1\u8207\u65e5\u671f", short: "\u4eba\u54e1\u65e5\u671f", sub: "\u5148\u78ba\u8a8d\u4eca\u5929\u8ab0\u67e5\u9a57\u3001\u8ab0\u76e3\u9020" },
+    { key: "s3", n: 2, title: "\u7167\u7247\u4e0a\u50b3", short: "\u7167\u7247\u4e0a\u50b3", sub: "\u62cd\u7167\u6216\u5f9e\u76f8\u7c3f\u9078\uff0c\u78ba\u8a8d\u5f8c\u4e0a\u50b3" },
+    { key: "s2", n: 3, title: "\u55ae\u652f\u6a01\u865f\u67e5\u9a57\u7d00\u9304", short: "\u6a01\u865f\u7d00\u9304", sub: "\u4e00\u652f\u4e00\u652f\u505a\uff0c\u6a01\u4f4d\u8cc7\u6599\u5728\u9019\u88e1\u8f38\u5165" },
+    { key: "s4", n: 4, title: "\u8f38\u5165\u8cc7\u6599", short: "\u8f38\u5165\u8cc7\u6599", sub: "\u6b78\u6a94\u65e5\u671f\u3001\u6a01\u865f\u3001\u6d6e\u6c34\u5370\u8207\u96f2\u7aef" }
   ];
 
   var state = { mode: "", step: 0, cards: {}, built: false };
@@ -56,7 +56,7 @@
   /* ---------- 標記卡片 ---------- */
   function tagCards(cards) {
     var map = [
-      ["s1", "1"], ["s2", "2"], ["s3", "3"], ["s3b", "3"],
+      ["s1", "1"], ["s3", "2"], ["s3b", "2"], ["s2", "3"],
       ["s4", "4"], ["s4b", "4"], ["s4c", "4"]
     ];
     map.forEach(function (pair) {
@@ -181,8 +181,8 @@
     // 卡片顯示
     var show = {};
     if (i === 0) { show.s1 = 1; }
-    else if (i === 1) { show.s2 = 1; }
-    else if (i === 2) { show.s3 = 1; show.s3b = 1; }
+    else if (i === 1) { show.s3 = 1; show.s3b = 1; }
+    else if (i === 2) { show.s2 = 1; }
     else { show.s4 = 1; show.s4b = 1; show.s4c = 1; (cards.extra || []).forEach(function (el) { el.classList.add("dl-on"); }); }
 
     Object.keys(cards).forEach(function (k) {

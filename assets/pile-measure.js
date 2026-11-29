@@ -263,19 +263,22 @@
       '  box-shadow:0 0 0 3px rgba(122,79,78,.12)}',
       '.pm-pick{display:flex;gap:7px}',
       '.pm-pick select{flex:1;min-width:0}',
-      '.pm-mtable{width:100%;border-collapse:collapse;margin-top:4px}',
+      '.pm-mtable{width:100%;border-collapse:collapse;margin-top:4px;table-layout:fixed}',
       '.pm-mtable th{background:#f2f0ed;color:#3a3a3e;font-size:12px;font-weight:700;',
-      '  padding:8px 10px;text-align:left;border:1px solid #dcd8d4;white-space:nowrap}',
-      '.pm-mtable td{border:1px solid #eae7e3;padding:7px 10px;font-size:13px;vertical-align:middle}',
-      '.pm-mtable td.design{background:#f8f6f4;color:#3a3a3e;font-weight:600;width:38%}',
-      '.pm-mtable .rowno{width:34px;text-align:center;color:#6e6e74;font-size:11.5px;font-weight:700}',
-      '.pm-mtable input{font-size:13px;padding:6px 8px;width:88px;border:1px solid #dcd8d4;',
-      '  border-radius:6px;background:#fff;font-family:inherit}',
+      '  padding:8px 10px;text-align:left;border:1px solid #dcd8d4;white-space:nowrap;box-sizing:border-box}',
+      '.pm-mtable td{border:1px solid #eae7e3;padding:4px 6px;font-size:12.5px;vertical-align:middle;box-sizing:border-box}',
+      '.pm-mtable td.design{background:#f8f6f4;color:#3a3a3e;font-weight:600;width:33%;line-height:1.35}',
+      '.pm-mtable .rowno{width:26px;text-align:center;color:#6e6e74;font-size:11px;font-weight:700}',
+      '.pm-mtable input{font-size:16px;padding:4px 6px;width:100%;min-width:0;flex:1 1 auto;box-sizing:border-box;border:1px solid #dcd8d4;',
+      '  border-radius:6px;background:#fff;font-family:inherit;line-height:1.3;',
+      '  scroll-margin-bottom:46vh;scroll-margin-top:70px}',
+      '.pm-mtable input:focus{outline:none;border-color:#6b4443;background:#fff;',
+      '  box-shadow:0 0 0 2px rgba(122,79,78,.18)}',
       '.pm-mtable input[readonly]{background:#f2f0ed;color:#6b4443;font-weight:700}',
-      '.pm-inline{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-      '.pm-inline .u{font-size:12px;color:#6e6e74;white-space:nowrap}',
-      '.pm-inline .sep{color:#6e6e74;font-size:12px}',
-      '.pm-calc{font-weight:700;color:#6b4443;min-width:52px;display:inline-block}',
+      '.pm-inline{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0}',
+      '.pm-inline .u{font-size:11px;color:#6e6e74;white-space:nowrap;flex:0 0 auto}',
+      '.pm-inline .sep{color:#6e6e74;font-size:11px;flex:0 0 auto}',
+      '.pm-calc{font-weight:700;color:#6b4443;min-width:0;flex:0 1 auto;display:inline-block;overflow:hidden;text-overflow:ellipsis}',
       '.pm-calc.warn{color:#a34a45}',
       '.pm-auto{font-size:10.5px;font-weight:700;color:#5f7a63;background:rgba(21,128,61,.12);',
       '  border-radius:20px;padding:1px 7px;white-space:nowrap}',
@@ -353,10 +356,27 @@
       '.pm-qlist-e{padding:16px 13px;text-align:center;color:#6e6e74;font-size:13px}',
       '@media (max-width:760px){',
       '  .pm-entry{grid-template-columns:1fr}',
-      '  .pm-mtable td.design{width:44%;font-size:12px}',
-      '  .pm-mtable input{width:70px}',
+      '  .pm-mtable th{padding:5px 6px;font-size:11px}',
+      '  .pm-mtable td{padding:3px 5px;font-size:11.5px}',
+      '  .pm-mtable td.design{width:31%;font-size:11px;line-height:1.3}',
+      '  .pm-mtable .rowno{width:20px;font-size:10px}',
+      '  .pm-mtable input{font-size:16px;padding:3px 5px}',
+      '  .pm-inline{gap:3px}',
+      '  .pm-inline .u{font-size:10px}',
+      '  .pm-inline .sep{font-size:10px}',
+      '  .pm-calc{min-width:0;font-size:12.5px}',
       '  .pm-qitem{flex-wrap:wrap}',
       '  .pm-qi-sum{flex-basis:100%;white-space:normal}',
+      '}',
+      '@media (max-width:360px){',
+      '  .pm-mtable td.design{width:29%;font-size:10.5px}',
+      '  .pm-mtable input{font-size:16px;padding:3px 4px}',
+      '  .pm-mtable td{padding:3px 4px}',
+      '  .pm-inline{gap:2px}',
+      '  .pm-inline .u{font-size:9.5px}',
+      '  .pm-inline .sep{font-size:9.5px}',
+      '  .pm-auto{display:none}',
+      '  .pm-calc{min-width:0;font-size:12px}',
       '}'
     ].join('\n');
     document.head.appendChild(st);
@@ -483,6 +503,77 @@
         if (after !== before) this.value = after;
       });
     });
+
+    /* ---------- 手機連續輸入：Enter／「下一個」直接跳下一欄 ---------- */
+    /* 依 DOM 順序取出可輸入的欄位（略過 readonly 的 a、c），最後接備註 */
+    function inputChain() {
+      var out = [];
+      var tbl = el.querySelector('.pm-mtable');
+      if (tbl) {
+        Array.prototype.forEach.call(tbl.querySelectorAll('input'), function (i) {
+          if (i.readOnly || i.disabled) return;
+          out.push(i);
+        });
+      }
+      var note = $('pmNote');
+      if (note) out.push(note);
+      return out;
+    }
+
+    function focusField(target) {
+      if (!target) return;
+      try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+      /* 等鍵盤彈出、視窗縮小後，再把欄位捲到可視範圍中央，避免被鍵盤遮住 */
+      setTimeout(function () {
+        try {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (e) {
+          try { target.scrollIntoView(); } catch (e2) {}
+        }
+      }, 260);
+    }
+
+    function wireChain() {
+      var chain = inputChain();
+      chain.forEach(function (inp, idx) {
+        var isLast = idx === chain.length - 1;
+        inp.setAttribute('enterkeyhint', isLast ? 'done' : 'next');
+        if (!inp.__pmChain) {
+          inp.__pmChain = true;
+          inp.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.keyCode !== 13) return;
+            e.preventDefault();
+            var list = inputChain();
+            var at = list.indexOf(inp);
+            if (at < 0) return;
+            if (at >= list.length - 1) { inp.blur(); return; }
+            focusField(list[at + 1]);
+          });
+          /* 聚焦時也主動捲一次（點擊欄位時鍵盤會蓋住下半部） */
+          inp.addEventListener('focus', function () {
+            setTimeout(function () {
+              try { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+            }, 260);
+          });
+        }
+      });
+    }
+    wireChain();
+
+    /* 鍵盤彈出時（visualViewport 變矮）把目前聚焦的欄位再拉回可視範圍 */
+    (function () {
+      var vv = global.visualViewport;
+      if (!vv || !vv.addEventListener) return;
+      var t = null;
+      vv.addEventListener('resize', function () {
+        var a = document.activeElement;
+        if (!a || !el.contains(a) || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+        clearTimeout(t);
+        t = setTimeout(function () {
+          try { a.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        }, 120);
+      });
+    })();
 
     function syncTop() {
       var a = $('pmTopA'), c = $('pmTopC');

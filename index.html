@@ -19,9 +19,6 @@
     font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Helvetica Neue",Arial,sans-serif;
     background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;
     font-size:15px;line-height:1.6;display:flex;flex-direction:column;overflow:hidden;
-    /* iOS Safari 的 100vh 是「工具列收起時」的高度，載入當下比可視區高，搭配 overflow:hidden
-       會把 iframe 底部推到畫面外、內容看起來「出不來」。先給 100vh 後備，再用 dvh 覆蓋；
-       不支援 dvh 的舊機由 JS 以 --app-h 補上實際 innerHeight。 */
     height:100vh;height:100dvh;height:var(--app-h,100vh);
   }
 
@@ -207,6 +204,9 @@
     <button type="button" role="menuitem" data-mode="progress">
       <span class="ic" aria-hidden="true">🏗️</span><span class="lbl">資料進度頁</span><span class="tick" aria-hidden="true">✓</span>
     </button>
+    <button type="button" role="menuitem" data-mode="make">
+      <span class="ic" aria-hidden="true">📝</span><span class="lbl">表單製作</span><span class="tick" aria-hidden="true">✓</span>
+    </button>
     <div class="msep" role="separator"></div>
     <a class="mset" href="settings/index.html" target="_blank" rel="noopener" role="menuitem">
       <span class="ic" aria-hidden="true">⚙</span><span class="lbl">設定</span><span class="hintx">新視窗</span>
@@ -224,10 +224,11 @@
   var MODES = {
     form:  { src:"form/index.html",  name:"查驗單",       sub:"工程施工中請驗單 · 版面沿用 F-24-03 範本 · 附件共用欄位 · Google Drive 備份 · A4 直式" },
     photo: { src:"photo/index.html", name:"相片表",   sub:"工程照片記錄表 · 每頁 3 張 · 照片尺寸與範本一致 · A4 直式" },
-    progress: { src:"progress/index.html", name:"資料進度頁", sub:"預壘樁進度管控 · 查驗紀錄 · 樁位資料查詢 · 資料存放與雲端整合" },
-    drive: { src:"drive/index.html",  name:"相片歸檔", sub:"施工照片歸檔 · 拍照／本機上傳 → 上傳 Google Drive · 依日期資料夾（YYYY-MM-DD）歸檔 · 批次上傳與重試" }
+    progress: { src:"progress/index.html", name:"資料進度頁", sub:"預壘樁進度管控 · 查驗記錄 · 樁位資料查詢 · 資料存放與雲端整合" },
+    drive: { src:"drive/index.html",  name:"相片歸檔", sub:"施工照片歸檔 · 拍照／本機上傳 → 上傳 Google Drive · 依日期資料夾（YYYY-MM-DD）歸檔 · 批次上傳與重試" },
+    make:  { src:"make/index.html",   name:"表單製作", sub:"查驗單 · 相片表 · 附件（活頁簿 Excel）三區塊整合 · 附件與查驗單一起勾選 · 一鍵下載" }
   };
-  var ORDER = ["form","drive","photo","progress"];
+  var ORDER = ["form","drive","photo","progress","make"];
 
   var frames = {};
   var stage = document.getElementById("stage");
@@ -285,8 +286,6 @@
     f.setAttribute("title", MODES[key].name || key);
     f.src = MODES[key].src;
     f.addEventListener("load", function(){
-      /* 同源：隱藏子頁自己的 header，讓外殼成為唯一標題列。
-         只動 header 顯示，完全不影響欄位、版面、即時預覽與 Word 輸出。 */
       try{
         var d = f.contentDocument;
         if(d && d.head){
@@ -310,10 +309,6 @@
     Object.keys(frames).forEach(function(k){
       frames[k].classList.toggle("on", k === key);
     });
-    /* 進度表與紀錄表共用 localStorage：切回時重讀，確保聯動即時反映 */
-    /* 原本這裡直接 location.reload()，在 iPhone 上等於每次切頁都重新下載＋解析＋重繪
-       整個頁面（紀錄表 300 筆時約 1.5 秒白畫面）。兩個子頁本身都已監聽 storage 與 focus
-       會自行重讀，因此改為「只通知、不重載」；只有子頁尚未載入完成時才重載。 */
     if(prev && (key === "progress" || key === "drive")){
       try{
         var w = frames[key].contentWindow;
@@ -350,9 +345,6 @@
     if(MODES[k] && k !== current) show(k);
   });
 
-  /* 可視高度（iOS Safari 工具列）：100vh 在工具列顯示時比實際可視區高，會把 iframe
-     底部推出畫面。把實際 innerHeight 寫進 --app-h，轉向／工具列伸縮時更新；
-     只在高度真的變化時才寫入，避免 iOS 捲動時因網址列伸縮造成版面抖動。 */
   var lastH = 0;
   function syncAppHeight(){
     var h = window.innerHeight || 0;

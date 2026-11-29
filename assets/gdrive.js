@@ -104,14 +104,18 @@
         }
         if (me && me.src) src = me.src.replace(/gdrive\.js(\?.*)?$/, "gdrive-token.js");
       } catch (err) {}
-      if (!src) src = "../assets/gdrive-token.js";
+      if (!src) {
+        try { src = new URL("assets/gdrive-token.js", location.href).href; } catch (err) { src = "../assets/gdrive-token.js"; }
+      }
       var sc = document.createElement("script");
       sc.src = src; sc.async = !0;
       sc.onload = function () {
-        e.GDriveToken && e.GDriveToken.getToken ? res(e.GDriveToken) : rej(new Error("TOKEN_MODULE_EMPTY"));
+        if (e.GDriveToken && e.GDriveToken.getToken) { res(e.GDriveToken); return; }
+        TOK_LOADING = null;   /* 不快取失敗，允許重試 */
+        rej(new Error("TOKEN_MODULE_EMPTY"));
       };
-      sc.onerror = function () { rej(new Error("TOKEN_MODULE_LOAD_FAILED")); };
-      document.head.appendChild(sc);
+      sc.onerror = function () { TOK_LOADING = null; rej(new Error("TOKEN_MODULE_LOAD_FAILED")); };
+      (document.head || document.documentElement).appendChild(sc);
     });
     return TOK_LOADING;
   }

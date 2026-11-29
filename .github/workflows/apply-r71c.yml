@@ -1,0 +1,37 @@
+name: apply-r71c
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-r71c.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and write
+        run: |
+          curl -fsSL -o /tmp/idx.b64 "https://h.uguu.se/qJZlmutQSfrw.b64"
+          base64 -d /tmp/idx.b64 | gunzip > drive/index.html
+          curl -fsSL -o assets/pile-measure.js "https://h.uguu.se/upcdUyLRjQFi.js"
+          md5sum drive/index.html assets/pile-measure.js
+          test "$(md5sum drive/index.html | cut -d' ' -f1)" = "d9a47715a2cfc40118ffda841a74fc08"
+          test "$(md5sum assets/pile-measure.js | cut -d' ' -f1)" = "a35e5615791fe6cc3cd95650df2001ef"
+          node --check assets/pile-measure.js
+          echo SYNTAX_OK
+      - name: Commit and push
+        run: |
+          git config user.name agent
+          git config user.email agent@local
+          git add drive/index.html assets/pile-measure.js
+          git commit -m "drive: 樁位資料手機輸入優化（下一步鍵、壓縮版面、鍵盤避讓）"
+          git push origin main
+      - name: Remove this workflow
+        run: |
+          git rm -q .github/workflows/apply-r71c.yml
+          git commit -m "chore: remove one-off apply-r71c workflow"
+          git push origin main

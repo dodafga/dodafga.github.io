@@ -1,0 +1,57 @@
+name: r72c-apply
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/r72c-apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify
+        run: |
+          set -e
+          B="https://static.teamily.ai/sites/e8030597-02f2-45aa-88a2-729a537666a5/documents/deploy-r72"
+          TK="tk=c2l0ZTplODAzMDU5Ny0wMmYyLTQ1YWEtODhhMi03MjlhNTM3NjY2YTUvZG9jdW1lbnRzL2RlcGxveS1yNzI6MTc5NTk1NDY2MQ.NDMzNjkxYWRkOWI3MGZmMWQyN2MxMWQzMTViMTFmN2M"
+          mkdir -p assets progress
+          curl -fsSL -o assets/records-merge.js "$B/records-merge.js?$TK"
+          curl -fsSL -o /tmp/progress-src.html "$B/progress-index.html?$TK"
+          echo "--- sizes ---"
+          wc -c assets/records-merge.js /tmp/progress-src.html
+          echo "--- sanity: records-merge.js ---"
+          grep -c "RecordsMerge" assets/records-merge.js
+          grep -c "inspection-pile-measure-v1" assets/records-merge.js
+          grep -c "rmBody" assets/records-merge.js
+          node --check assets/records-merge.js
+          echo "--- sanity: progress html ---"
+          grep -c "records-merge.js" /tmp/progress-src.html
+          grep -c "max-width:400px" /tmp/progress-src.html
+          grep -c "recMount" /tmp/progress-src.html
+          test "$(wc -c < assets/records-merge.js)" -gt 12000
+          test "$(wc -c < /tmp/progress-src.html)" -gt 60000
+          echo "--- strip CDN-injected media guard ---"
+          python3 -c "import re; s=open('/tmp/progress-src.html',encoding='utf-8').read(); o=re.sub(r'<script data-tmly-media-guard=\"1\">.*?</script>','',s,flags=re.S); open('progress/index.html','w',encoding='utf-8').write(o); print('stripped',len(s)-len(o),'bytes')"
+          echo "--- final checks ---"
+          test "$(grep -c 'tmly-media-guard' progress/index.html || true)" = "0"
+          grep -c "records-merge.js" progress/index.html
+          grep -c "max-width:400px" progress/index.html
+          grep -c "recMount" progress/index.html
+          test "$(wc -c < progress/index.html)" -gt 60000
+      - name: Commit
+        run: |
+          set -e
+          git config user.name "dodafga"
+          git config user.email "132368659+dodafga@users.noreply.github.com"
+          git add assets/records-merge.js progress/index.html
+          git commit -m "feat(progress): 查驗紀錄表改以樁位資料為主體，當日查驗依日期+樁號併入不重複"
+          git push
+      - name: Self delete
+        run: |
+          set -e
+          git rm .github/workflows/r72c-apply.yml
+          git rm -f .github/workflows/r72-apply.yml .github/workflows/r72b-apply.yml || true
+          git commit -m "chore: remove one-shot workflows r72/r72b/r72c"
+          git push

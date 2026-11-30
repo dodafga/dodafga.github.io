@@ -262,7 +262,7 @@
 
   function attData() {
     return {
-      title: $('fAttTitle').value || '預壘樁工程-布袋港',
+      title: $('fAttTitle').value || '預壩樁工程-布袋港',
       contractor: $('fContractor').value || FIXED_CONTRACTOR,
       supervisor: $('fAttSupervisor').value || '',
       itemNo: $('fItemNo').value,
@@ -299,7 +299,7 @@
 
   var ATT_FIELDS = [
     { key: 'no', label: '契約項次', ph: '壹.二.43' },
-    { key: 'desc', label: '項目及說明', ph: '預壘樁，280kgf/cm²，直徑=60cm' },
+    { key: 'desc', label: '項目及說明', ph: '預壩樁，280kgf/cm²，直徑=60cm' },
     { key: 'unit', label: '單位', ph: '支' },
     { key: 'qty', label: '查驗數量', ph: '60' },
     { key: 'check', label: '監造覆核', ph: '（留空）' }
@@ -387,11 +387,11 @@
     $('btnAttAdd').addEventListener('click', function () { addAttRow(); });
     $('btnAttSample').addEventListener('click', function () {
       state.attach.rows = [
-        { no: '-', desc: '東岸預壘樁鋼筋籠尺寸', unit: '支', qty: '4', check: '' },
-        { no: '-', desc: '預壘樁樁位放樣及樁長確認', unit: '支', qty: '4', check: '' }
+        { no: '-', desc: '東岸預壩樁鋼筋籠尺寸', unit: '支', qty: '4', check: '' },
+        { no: '-', desc: '預壩樁樁位放樣及樁長確認', unit: '支', qty: '4', check: '' }
       ];
       if (!$('fAttTitle').value) {
-        $('fAttTitle').value = '預壘樁工程-布袋港';
+        $('fAttTitle').value = '預壩樁工程-布袋港';
         state.attach.title = $('fAttTitle').value;
       }
       renderAttRows();
@@ -943,15 +943,15 @@
     $('btnForm').addEventListener('click', downloadForm);
     $('btnSample').addEventListener('click', function () {
       $('fItemNo').value = '壹.二.43';
-      $('fItemName').value = '預壘樁，280kgf/cm²，直徑=60cm';
+      $('fItemName').value = '預壩樁，280kgf/cm²，直徑=60cm';
       $('fDate').value = '2026-11-05';
       $('fTime').value = '10:30';
       $('fApply').value = todayISO();
       $('fPos').value = ['PR1-1（0K+120）', 'PR1-7（0K+186）', 'PR1-5（0K+154）'].join('\n');
       $('fDesc').value = [
-        '預壘樁，280kgf/cm²，直徑=60cm，樁長 18.5m',
-        '預壘樁，280kgf/cm²，直徑=60cm，樁長 19.0m',
-        '預壘樁，280kgf/cm²，直徑=60cm，樁長 18.8m'
+        '預壩樁，280kgf/cm²，直徑=60cm，樁長 18.5m',
+        '預壩樁，280kgf/cm²，直徑=60cm，樁長 19.0m',
+        '預壩樁，280kgf/cm²，直徑=60cm，樁長 18.8m'
       ].join('\n');
       $('fUnit').value = $('fPos').value;
       $('fAutoNum').checked = true;

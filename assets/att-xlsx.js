@@ -52,7 +52,7 @@
   /* 範本固定 3 列空白資料列 */
   var MIN_FILL = 3;
 
-  var DEFAULT_TITLE = '預壘樁工程-布袋港';
+  var DEFAULT_TITLE = '預壩樁工程-布袋港';
   var DEFAULT_CONTRACTOR = '義力營造股份有限公司';
 
   var LETTERS = ['A', 'B', 'C', 'D', 'E'];

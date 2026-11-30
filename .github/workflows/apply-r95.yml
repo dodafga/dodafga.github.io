@@ -1,0 +1,75 @@
+name: apply-r95
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-r95.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download package (diagnostics)
+        run: |
+          URL="https://static.teamily.ai/files/ac046b37-7b30-42b0-b567-502d1da911df/deploy.zip"
+          echo "--- HEAD ---"
+          curl -sSIL "$URL" | head -20 || true
+          echo "--- GET ---"
+          curl -sSL -o /tmp/pkg.zip -w "http=%{http_code} size=%{size_download}\n" "$URL" || echo "curl exit=$?"
+          ls -l /tmp/pkg.zip || true
+          file /tmp/pkg.zip || true
+          head -c 200 /tmp/pkg.zip || true
+      - name: Extract
+        run: |
+          rm -rf /tmp/out && mkdir -p /tmp/out
+          unzip -q /tmp/pkg.zip -d /tmp/out
+          find /tmp/out -type f | sort
+      - name: Syntax check
+        run: |
+          node --check /tmp/out/make/make.js
+          node --check /tmp/out/assets/formbuilder.js
+          node --check /tmp/out/assets/photobuilder.js
+          node --check /tmp/out/assets/form-no.js
+      - name: Apply text files
+        run: |
+          cp -v /tmp/out/index.html index.html
+          cp -v /tmp/out/settings/index.html settings/index.html
+          cp -v /tmp/out/make/index.html make/index.html
+          cp -v /tmp/out/make/make.js make/make.js
+          cp -v /tmp/out/assets/formbuilder.js assets/formbuilder.js
+          cp -v /tmp/out/assets/photobuilder.js assets/photobuilder.js
+          cp -v /tmp/out/assets/form-no.js assets/form-no.js
+      - name: Move templates out of form/photo
+        run: |
+          git mv form/template.docx assets/template-form.docx
+          git mv photo/template.docx assets/template-photo.docx
+          ls -l assets/template-form.docx assets/template-photo.docx
+      - name: Remove form and photo pages
+        run: |
+          git rm -r --ignore-unmatch form photo || true
+          rm -rf form photo
+          if [ -d form ] || [ -d photo ]; then echo STILL_THERE; exit 1; fi
+          echo REMOVED_OK
+      - name: Verify no stale refs
+        run: |
+          if grep -rn "\.\./form/\|\.\./photo/\|form/index.html\|photo/index.html" --include=*.html --include=*.js . ; then
+            echo "STALE_REFS_FOUND"; exit 1
+          fi
+          echo NO_STALE_REFS
+      - name: Commit
+        run: |
+          git config user.name "dodafga"
+          git config user.email "dodafga@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "feat(make): 相片表可從歸檔資料挑照片；編號改為紀錄表總筆數+1；刪除 /form/ 與 /photo/" || echo "nothing to commit"
+          git push origin main
+      - name: Self delete workflow
+        run: |
+          git rm -f .github/workflows/apply-r92.yml .github/workflows/apply-r93.yml .github/workflows/apply-r94.yml .github/workflows/apply-r95.yml || true
+          git commit -m "chore: remove one-off deploy workflows" || true
+          git push origin main

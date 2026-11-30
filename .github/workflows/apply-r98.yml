@@ -1,0 +1,55 @@
+name: apply-r98
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-r98.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download package
+        run: |
+          URL='https://static.teamily.ai/files/05b2b762-8106-4894-b1c6-d150a1d35f21/d3.zip?tk=ZmlsZTowNWIyYjc2Mi04MTA2LTQ4OTQtYjFjNi1kMTUwYTFkMzVmMjE6MTc5NjAxNzA3OQ.N2QwYTEzZjc0M2I0OTU1MTFmZDIxNjA4Mjk2ODUyMTI'
+          curl -sSL --fail -o /tmp/pkg.zip "$URL"
+          ls -l /tmp/pkg.zip
+          echo "67c40342af1620fbe033169bdf30b6bbde079a3372e98a61c932098441014436  /tmp/pkg.zip" | sha256sum -c -
+      - name: Extract
+        run: |
+          rm -rf /tmp/out && mkdir -p /tmp/out
+          unzip -q /tmp/pkg.zip -d /tmp/out
+          find /tmp/out -type f | sort
+      - name: Syntax check
+        run: |
+          node --check /tmp/out/make/make.js
+          node --check /tmp/out/assets/att-xlsx.js
+      - name: Apply files
+        run: |
+          cp -v /tmp/out/make/make.js make/make.js
+          cp -v /tmp/out/make/index.html make/index.html
+          cp -v /tmp/out/assets/att-xlsx.js assets/att-xlsx.js
+      - name: Verify checksums
+        run: |
+          cd /tmp/out
+          sha256sum make/make.js make/index.html assets/att-xlsx.js > /tmp/out.sums
+          cd "$GITHUB_WORKSPACE"
+          sha256sum make/make.js make/index.html assets/att-xlsx.js > /tmp/repo.sums
+          diff /tmp/out.sums /tmp/repo.sums && echo CHECKSUM_OK
+      - name: Commit
+        run: |
+          git config user.name "dodafga"
+          git config user.email "dodafga@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "fix(att): 標題用字改為範本的「壘」(U+58E9)，與附件範本逐字一致" || echo "nothing to commit"
+          git push origin main
+      - name: Self delete workflow
+        run: |
+          git rm -f .github/workflows/apply-r98.yml || true
+          git commit -m "chore: remove one-off deploy workflow r98" || true
+          git push origin main

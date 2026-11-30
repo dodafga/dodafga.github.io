@@ -1,0 +1,45 @@
+name: deploy-r99
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-r99.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and place files
+        run: |
+          set -e
+          mkdir -p assets make
+          curl -fsSL -o assets/make-xlsx.js "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/make-xlsx/make-xlsx.js?tk=c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL21ha2UteGxzeDoxNzk2MDQxMjU1.MTA4MTMyNjJiY2NiZTcwNWU4YTA1MDhjMzMxNDY2MWY"
+          curl -fsSL -o make/index.html "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/index/index.html?tk=c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL2luZGV4OjE3OTYwNDEyNTU.MDVkZDc5OGQ2YTZiMGQ2N2U3Yjg5ZjFmZjEzZThkNzA"
+          curl -fsSL -o make/make.js "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/make/make.js?tk=c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL21ha2U6MTc5NjA0MTI1NQ.NDRkNTkxNmVlMjc5NGJiOWU1MzRlZWE1OWI2MjYzMjk"
+          echo "--- sizes ---"
+          wc -c assets/make-xlsx.js make/index.html make/make.js
+          echo "--- syntax ---"
+          node --check assets/make-xlsx.js
+          node --check make/make.js
+          echo "--- sanity ---"
+          grep -c "MakeXlsx" make/make.js
+          grep -c "make-xlsx.js" make/index.html
+          grep -c "F24-" make/make.js
+      - name: Commit
+        run: |
+          set -e
+          git config user.name "deploy-bot"
+          git config user.email "deploy@example.com"
+          git add assets/make-xlsx.js make/index.html make/make.js
+          git commit -m "feat(make): single Excel output with 3 sheets (查驗單/相片表/附件), filename F24-N查驗單.xlsx"
+          git push origin main
+      - name: Self-clean
+        run: |
+          set -e
+          git rm -q .github/workflows/deploy-r99.yml
+          git commit -m "chore: remove one-time deploy workflow"
+          git push origin main

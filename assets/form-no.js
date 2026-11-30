@@ -72,8 +72,8 @@
   }
 
   /**
-   * 計算查驗紀錄表的總列數（不分日期，與 /progress/ 查驗紀錄表同一套合併邏輯）
-   * 以「日期＋樁號」為唯一鍵去重；沒有樁號的紀錄以 log:id 自成一行。
+   * 計算某日期的查驗紀錄列數（與 /progress/ 查驗紀錄表同一套合併邏輯）
+   * 以「日期＋樁號」為唯一鍵去重；沒有樁號的紀錄以 log:id 自成一列。
    */
   function countTotal() {
     var idx = {}, count = 0;
@@ -107,9 +107,6 @@
     return count;
   }
 
-  /**
-   * 計算某日期的查驗紀錄列數（保留給其他頁面使用）
-   */
   function countRowsOn(dateISO) {
     var target = normDate(dateISO);
     if (!target) return 0;
@@ -147,8 +144,8 @@
   }
 
   /**
-   * 產生編號（總筆數 + 1）
-   * @param {string} dateISO 查驗日期（保留參數相容，不影響計算）
+   * 產生編號
+   * @param {string} dateISO 查驗日期
    * @param {number} [offset] 額外偏移（預設 0）
    * @returns {string} 例 "F-24-8"
    */

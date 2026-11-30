@@ -125,6 +125,31 @@
 
   .empty{font-size:12.5px;color:var(--muted);text-align:center;padding:16px 8px;}
 
+  /* 從歸檔資料挑選照片 */
+  .arch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .arch input[type=date]{flex:1 1 130px;min-width:0;width:auto;padding:7px 9px;font-size:13px;}
+  .arch select{flex:1 1 120px;min-width:0;padding:7px 9px;font-size:13px;}
+  .arch .arw{display:flex;gap:6px;flex-wrap:wrap;width:100%;}
+  .archbtn{display:inline-flex;align-items:center;gap:6px;padding:9px 13px;font-size:13px;font-weight:600;
+    border:1px solid var(--steel);background:#fff;color:var(--steel);border-radius:8px;cursor:pointer;font-family:inherit;}
+  .archbtn:hover{background:#faf6f5;}
+  .archbtn:disabled{opacity:.5;cursor:not-allowed;}
+  .archstat{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.6;}
+  .archlist{margin-top:9px;max-height:280px;overflow:auto;border:1px solid var(--line-2);
+    border-radius:8px;background:#fcfbfa;padding:7px;}
+  .arcrow{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px;cursor:pointer;}
+  .arcrow:hover{background:#f3f0ee;}
+  .arcrow.sel{background:#f0e6e5;}
+  .arcrow input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;accent-color:var(--steel);}
+  .arcrow .ath{width:44px;height:44px;flex:0 0 44px;border-radius:5px;overflow:hidden;background:#eee;
+    display:flex;align-items:center;justify-content:center;font-size:10px;color:#aaa;}
+  .arcrow .ath img{width:100%;height:100%;object-fit:cover;}
+  .arcrow .ameta{flex:1;min-width:0;}
+  .arcrow .anm{font-size:12px;color:var(--ink);word-break:break-all;line-height:1.35;}
+  .arcrow .asub{font-size:11px;color:var(--muted);margin-top:2px;}
+  .arcrow .aday{font-size:11px;font-weight:700;color:var(--steel);background:#f0e6e5;
+    border:1px solid #e2d3d2;padding:0 6px;border-radius:20px;white-space:nowrap;}
+
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
     background:#2b2b2e;color:#fff;font-size:13.5px;padding:11px 20px;border-radius:9px;
     opacity:0;pointer-events:none;transition:.25s;z-index:9999;max-width:88vw;text-align:center;}
@@ -163,10 +188,10 @@
           <input type="text" id="fProject">
         </div>
         <div class="field">
-          <label for="fNo">編號 <span class="hint">（自動：查驗日期當日紀錄筆數 +1）</span></label>
+          <label for="fNo">編號 <span class="hint">（自動：查驗紀錄表總筆數 +1）</span></label>
           <input type="text" id="fNo" readonly placeholder="F-24-1">
           <div class="note" style="margin-top:7px;padding:8px 10px;">
-            依「查驗日期」查查驗紀錄表，當日已有 <b id="fNoCnt">0</b> 筆 → 編號 <b id="fNoVal">F-24-1</b>，
+            依「查驗紀錄表」總筆數計算，目前共 <b id="fNoCnt">0</b> 筆 → 編號 <b id="fNoVal">F-24-1</b>，
             檔名 <b id="fNoFile">F-24-1查驗單</b>。
           </div>
         </div>
@@ -277,6 +302,22 @@
         </div>
 
         <div class="field">
+          <label>從歸檔資料挑選 <span class="hint">（用已上傳到 Google Drive 的照片）</span></label>
+          <div class="arch">
+            <input type="date" id="archDate" aria-label="歸檔日期">
+            <select id="archStation" aria-label="樁號"><option value="">全部樁號</option></select>
+          </div>
+          <div class="arch">
+            <div class="arw">
+              <button class="archbtn" id="btnArchLoad" type="button">☁ 讀取歸檔照片</button>
+              <button class="archbtn" id="btnArchAdd" type="button" disabled>＋ 加入相片表（0）</button>
+            </div>
+          </div>
+          <div class="archstat" id="archStat">選好日期後按「讀取歸檔照片」。</div>
+          <div class="archlist" id="archList" style="display:none;"></div>
+        </div>
+
+        <div class="field">
           <label>批次套用 <span class="hint">（套用到全部照片）</span></label>
           <div class="row2">
             <input type="text" id="gPlace" placeholder="照片地點">
@@ -365,8 +406,8 @@
 <script src="../assets/jszip.min.js"></script>
 <script src="../assets/store.js"></script>
 <script src="../assets/form-no.js"></script>
-<script src="../form/formbuilder.js"></script>
-<script src="../photo/photobuilder.js"></script>
+<script src="../assets/formbuilder.js"></script>
+<script src="../assets/photobuilder.js"></script>
 <script src="../assets/att-xlsx.js"></script>
 <script src="att-template.js"></script>
 <script src="make.js"></script>

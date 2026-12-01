@@ -1,4 +1,4 @@
-name: apply-patch
+name: apply-patch-v2
 on:
   push:
     paths:

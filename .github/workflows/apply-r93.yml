@@ -11,11 +11,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Rebuild patch script
-        run: |
-          mkdir -p .apply-r93
-          cat .apply-r93/seg1.txt .apply-r93/seg2.txt .apply-r93/seg3.txt | base64 -d > .apply-r93/patch.py
-          wc -c .apply-r93/patch.py
       - name: Apply patch
         run: python3 .apply-r93/patch.py
       - name: Syntax check

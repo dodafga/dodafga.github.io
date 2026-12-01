@@ -1,0 +1,33 @@
+name: apply-v2
+on:
+  push:
+    paths:
+      - '.apply-v2/**'
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract
+        run: |
+          curl -sSL -o /tmp/p.tar.gz "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/v2-deploy/v2payload.tar.gz"
+          ls -la /tmp/p.tar.gz
+          tar tzf /tmp/p.tar.gz | head -20
+          tar xzf /tmp/p.tar.gz -C .
+          echo "--- extracted ---"
+          ls -la v2 test assets/v2
+      - name: Commit
+        run: |
+          git config user.name "dodafga"
+          git config user.email "dodafga@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(v2): 查驗助手 v2 大改版（主紀錄表/照片歸檔/表單製作/資料表）+ test 隔離頁" || echo "no changes"
+          git push
+      - name: Cleanup
+        run: |
+          git rm -rf .apply-v2 .github/workflows/apply-v2.yml || true
+          git commit -m "chore: remove one-shot v2 workflow" || true
+          git push || true

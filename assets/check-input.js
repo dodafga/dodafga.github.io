@@ -128,8 +128,8 @@
    * 並把救回的內容寫回主鍵，避免「讀到空 → 套用時整份覆蓋成空」。
    */
   function readPM() {
-    var a = readJSON(PM_KEY, null);
-    if (Array.isArray(a) && a.length) return a;
+    var main = readJSON(PM_KEY, null);
+    if (!Array.isArray(main)) main = null;
 
     var cands = [PM_KEY + '.bak', PM_KEY + '.corrupt'];
     try {
@@ -139,16 +139,32 @@
       }
     } catch (e) { }
 
-    var best = null, bestN = 0;
-    for (var j = 0; j < cands.length; j++) {
-      var v = readJSON(cands[j], null);
-      if (Array.isArray(v) && v.length > bestN) { bestN = v.length; best = v; }
+    function filled(m) {
+      var n = 0;
+      if (m && typeof m === 'object') for (var q in m) if (m.hasOwnProperty(q) && m[q] != null && String(m[q]) !== '') n++;
+      return n;
     }
-    if (best) {
-      try { global.localStorage.setItem(PM_KEY, JSON.stringify(best)); } catch (e) { }
-      return best;
+
+    var idx = {}, order = [];
+    function add(list) {
+      if (!Array.isArray(list)) return;
+      for (var n = 0; n < list.length; n++) {
+        var r = list[n];
+        if (!r || !r.pile) continue;
+        var kk = String(r.date || '') + '|' + String(r.pile || '');
+        if (!idx[kk]) { idx[kk] = r; order.push(kk); }
+        else if (filled(r.m) > filled(idx[kk].m)) { idx[kk] = r; }
+      }
     }
-    return Array.isArray(a) ? a : [];
+    add(main);
+    for (var j2 = 0; j2 < cands.length; j2++) add(readJSON(cands[j2], null));
+
+    var merged = order.map(function (kk) { return idx[kk]; });
+    if (!merged.length) return main || [];
+    if (!main || merged.length > main.length) {
+      try { global.localStorage.setItem(PM_KEY, JSON.stringify(merged)); } catch (e) { }
+    }
+    return merged;
   }
 
   /**

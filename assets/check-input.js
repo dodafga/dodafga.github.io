@@ -474,14 +474,14 @@
     pierEl.addEventListener('change', function () {
       pileEl.value = '';
       refreshPile();
-      fillFromPile();
+      if (!elEl.dataset.manual && !diaEl.dataset.manual) fillFromPile();
     });
 
     /* 選了樁號就自動帶入該樁號的儀器高與 D */
     pileEl.addEventListener('change', fillFromPile);
     dateEl.addEventListener('change', function () {
       autoReconcile();
-      fillFromPile();
+      if (!elEl.dataset.manual && !diaEl.dataset.manual) fillFromPile();
     });
 
     /**
@@ -606,7 +606,7 @@
         var v = String(this.value || '').replace(/[^0-9.\-]/g, '');
         if (v !== this.value) this.value = v;
       });
-      inp.addEventListener('change', function () {
+      var commit = function () {
         var list = rows();
         for (var i = 0; i < list.length; i++) {
           if (list[i].id === r.id) {
@@ -615,7 +615,13 @@
           }
         }
         if (saveRows(list)) toast('已更新 ' + r.pile + ' 的 ' + (field === 'el' ? 'EL 值' : '孔徑'));
+      };
+      inp.addEventListener('input', function () {
+        clearTimeout(inp.__ciT);
+        var self = this;
+        inp.__ciT = setTimeout(function () { commit.call(self); }, 500);
       });
+      inp.addEventListener('change', commit);
       td.appendChild(inp);
       return td;
     }

@@ -117,7 +117,16 @@
       : (s && Array.isArray(s.materials) ? s.materials : null);
     if (mats && write(K.mats, mats)) { out.mats = mats.length; wrote = true; }
 
-    if (Array.isArray(d.pile) && write(K.pile, d.pile)) { out.pile = d.pile.length; wrote = true; }
+    if (Array.isArray(d.pile)) {
+      var curPile = arr(readJSON(K.pile, []));
+      if (curPile.length > d.pile.length) {
+        var idxP = {}, ordP = [];
+        function addP(list) { (list || []).forEach(function (r) { if (!r || !r.pile) return; var kk = String(r.date || '') + '|' + String(r.pile || ''); if (!idxP[kk]) { idxP[kk] = r; ordP.push(kk); } }); }
+        addP(curPile); addP(d.pile);
+        var mergedP = ordP.map(function (kk) { return idxP[kk]; });
+        if (write(K.pile, mergedP)) { out.pile = mergedP.length; wrote = true; }
+      } else if (write(K.pile, d.pile)) { out.pile = d.pile.length; wrote = true; }
+    }
     if (Array.isArray(d.hist) && write(K.hist, d.hist)) { out.hist = d.hist.length; wrote = true; }
 
     var imp = obj(d.imported); if (imp) write(K.imported, imp);

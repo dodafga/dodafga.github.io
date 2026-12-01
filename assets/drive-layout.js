@@ -1,17 +1,18 @@
 /* ============================================================
    查驗助手 · 相片歸檔：雙版面控制器
    桌機 >=1024px：所有區塊橫向並排（CSS grid）
-   手機 <1024px ：分 4 步，可上一步／下一步
+   手機 <1024px ：分 5 步，可上一步／下一步
    ============================================================ */
 (function (global) {
   "use strict";
 
   var BREAK = 1024;          // 桌機門檻
   var STEPS = [
-    { key: "s1", n: 1, title: "\u8a2d\u5b9a\u67e5\u9a57\u4eba\u54e1\u8207\u65e5\u671f", short: "\u4eba\u54e1\u65e5\u671f", sub: "\u5148\u78ba\u8a8d\u4eca\u5929\u8ab0\u67e5\u9a57\u3001\u8ab0\u76e3\u9020" },
-    { key: "s3", n: 2, title: "\u7167\u7247\u4e0a\u50b3", short: "\u7167\u7247\u4e0a\u50b3", sub: "\u62cd\u7167\u6216\u5f9e\u76f8\u7c3f\u9078\uff0c\u78ba\u8a8d\u5f8c\u4e0a\u50b3" },
-    { key: "s2", n: 3, title: "\u55ae\u652f\u6a01\u865f\u67e5\u9a57\u7d00\u9304", short: "\u6a01\u865f\u7d00\u9304", sub: "\u4e00\u652f\u4e00\u652f\u505a\uff0c\u6a01\u4f4d\u8cc7\u6599\u5728\u9019\u88e1\u8f38\u5165" },
-    { key: "s4", n: 4, title: "\u8f38\u5165\u8cc7\u6599", short: "\u8f38\u5165\u8cc7\u6599", sub: "\u6b78\u6a94\u65e5\u671f\u3001\u6a01\u865f\u3001\u6d6e\u6c34\u5370\u8207\u96f2\u7aef" }
+    { key: "s1", n: 1, title: "設定查驗人員與日期", short: "人員日期", sub: "先確認今天誰查驗、誰監造" },
+    { key: "s3", n: 2, title: "照片上傳", short: "照片上傳", sub: "拍照或從相簿選，確認後上傳" },
+    { key: "s2", n: 3, title: "查驗紀錄表（純輸入）", short: "查驗紀錄", sub: "只輸入：今天哪幾支樁、各支的 EL 值與孔徑；不聯動其他頁面" },
+    { key: "s5", n: 4, title: "樁位資料表", short: "樁位資料", sub: "樁位量測與樁位資料建檔；可接收查驗紀錄表套用的 EL／孔徑" },
+    { key: "s4", n: 5, title: "輸入資料", short: "輸入資料", sub: "歸檔日期、樁號、浮水印與雲端" }
   ];
 
   var state = { mode: "", step: 0, cards: {}, built: false };
@@ -37,10 +38,12 @@
 
     var c = {};
     c.s1 = byId("dailyCard") || byTitle("今日查驗");
-    c.s2 = byId("pileCard") || byTitle("樁位資料");
+    c.s2 = byId("checkCard") || byTitle("查驗紀錄表");
+    c.s5 = byId("pileCard") || byTitle("樁位資料");
     c.s3 = byTitle("照片上傳");
     c.s3b = byTitle("暫存");
-    c.s4 = byTitle("設定歸檔資料");
+    /* drive-archive-sync.js 會把標題改成「歸檔設定（沿用第 1 步）」，因此兩種標題都要認 */
+    c.s4 = byTitle("設定歸檔資料") || byTitle("歸檔設定");
     c.s4b = byTitle("已上傳");
     c.s4c = byId("cloudCard") || byTitle("雲端存放");
 
@@ -57,7 +60,8 @@
   function tagCards(cards) {
     var map = [
       ["s1", "1"], ["s3", "2"], ["s3b", "2"], ["s2", "3"],
-      ["s4", "4"], ["s4b", "4"], ["s4c", "4"]
+      ["s5", "4"],
+      ["s4", "5"], ["s4b", "5"], ["s4c", "5"]
     ];
     map.forEach(function (pair) {
       var el = cards[pair[0]];
@@ -116,14 +120,14 @@
     nav.id = "dlNav";
     nav.innerHTML =
       '<button type="button" class="dl-btn" id="dlPrev">‹ 上一步</button>' +
-      '<span class="dl-pos" id="dlPos">1 / 4</span>' +
+      '<span class="dl-pos" id="dlPos">1 / 5</span>' +
       '<button type="button" class="dl-btn primary" id="dlNext">下一步 ›</button>';
     main.appendChild(nav);
     $("dlPrev").addEventListener("click", function () { go(state.step - 1); });
     $("dlNext").addEventListener("click", function () { go(state.step + 1); });
   }
 
-  /* ---------- 第 3 步的歸檔設定提示 ---------- */
+  /* ---------- 第 2 步的歸檔設定提示 ---------- */
   function buildArchHint() {
     var c3 = state.cards.s3;
     if (!c3 || $("dlArchHint")) return;
@@ -135,7 +139,7 @@
     var hd = c3.querySelector(".cardhd");
     if (hd && hd.nextSibling) c3.insertBefore(box, hd.nextSibling);
     else c3.insertBefore(box, c3.firstChild);
-    $("dlArchGo").addEventListener("click", function () { go(3); });
+    $("dlArchGo").addEventListener("click", function () { go(4); });
   }
 
   function paintArchHint() {
@@ -183,6 +187,7 @@
     if (i === 0) { show.s1 = 1; }
     else if (i === 1) { show.s3 = 1; show.s3b = 1; }
     else if (i === 2) { show.s2 = 1; }
+    else if (i === 3) { show.s5 = 1; }
     else { show.s4 = 1; show.s4b = 1; show.s4c = 1; (cards.extra || []).forEach(function (el) { el.classList.add("dl-on"); }); }
 
     Object.keys(cards).forEach(function (k) {
@@ -191,7 +196,7 @@
       if (!el) return;
       el.classList.toggle("dl-on", !!show[k]);
     });
-    if (i !== 3) (cards.extra || []).forEach(function (el) { el.classList.remove("dl-on"); });
+    if (i !== 4) (cards.extra || []).forEach(function (el) { el.classList.remove("dl-on"); });
 
     // 步驟列
     var bar = $("dlSteps");
@@ -258,7 +263,6 @@
         var el = $(id);
         if (el && el.parentNode) el.parentNode.removeChild(el);
       });
-      // 提示條保留在卡片內（桌機也有用），但不顯示
       var ah = $("dlArchHint");
       if (ah) ah.style.display = "none";
     }

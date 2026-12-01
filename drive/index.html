@@ -66,7 +66,7 @@ sweep(document)})();</script>
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/drive-hist.css">
 <link rel="stylesheet" href="../assets/cam.css">
-<link rel="stylesheet" href="../assets/drive-layout.css?v=20261129a">
+<link rel="stylesheet" href="../assets/drive-layout.css?v=20261201a">
 <style>
 /* 連線狀態列（沿用 drive-page.js 的 id，外觀比照營造助手） */
 .connrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px;
@@ -376,14 +376,8 @@ html.camopen #camModal.camwrap{display:flex!important}
 
   <!-- ============ 施工照片歸檔 ============ -->
 
-    <!-- ============ 今日查驗（人員只問一次 → 逐樁 → 完成） ============ -->
-    <div class="card" id="dailyCard">
-      <div class="cardhd">
-        <h2>今日查驗</h2>
-        <span class="hintx">人員問一次就固定</span>
-      </div>
-      <div id="dailyMount"></div>
-    </div>
+    <!-- 2026-12-01：舊「今日查驗」區塊已移除；
+         「查驗紀錄表（純輸入）」改名為「今日查驗」，由 drive-layout.js 自動建立。 -->
 
     <div class="card">
       <div class="cardhd">
@@ -733,14 +727,13 @@ html.camopen #camModal.camwrap{display:flex!important}
 <script src="../assets/daily-flow.js?v=20261129c"></script>
 <script src="../assets/drive-v2.js"></script>
 <script src="../assets/drive-lib.js"></script>
-<script src="../assets/drive-layout.js?v=20261129a"></script>
+<script src="../assets/drive-layout.js?v=20261201a"></script>
 <script src="../assets/drive-archive-sync.js?v=20261129a"></script>
 <script src="../assets/cloud-db.js"></script>
 <script src="../assets/supabase-sync.js?v=20261127c"></script>
 <script>
 (function(){
   function boot(){
-    try{ if(window.DailyFlow&&document.getElementById('dailyMount')) window.DailyFlow.mountDaily(document.getElementById('dailyMount')); }catch(e){ console.error('[daily]',e); }
     try{ if(window.PileMeasure&&document.getElementById('pmMount')) window.PileMeasure.mount(document.getElementById('pmMount')); }catch(e){ console.error('[pm]',e); }
     try{ if(window.CloudDB&&document.getElementById('cdbMount')) window.CloudDB.mount(document.getElementById('cdbMount'),{note:'把本機全部資料（今日查驗、樁位資料緩存、已上傳紀錄、樁位進度、查驗紀錄、材料）整合成一份存到 Google Drive；換裝置按「載入」就全部回來。'}); }catch(e){ console.error('[cdb]',e); }
     try{ if(window.PageZoomLock&&window.PageZoomLock.lockPage) window.PageZoomLock.lockPage(); }catch(e){ console.error('[zoomlock]',e); }

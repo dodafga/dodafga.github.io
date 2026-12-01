@@ -1,22 +1,41 @@
-import base64, gzip, io, json, os, subprocess, sys
+import gzip, io, json, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 B64 = os.path.join(ROOT, "_patch", "r94.b64")
 
 
+def load_spec():
+    raw = io.open(B64, "rb").read()
+    try:
+        return json.loads(gzip.decompress(raw).decode("utf-8"))
+    except Exception:
+        pass
+    import base64
+    txt = raw.decode("ascii", "ignore").strip()
+    return json.loads(gzip.decompress(base64.b64decode(txt)).decode("utf-8"))
+
+
 def main():
-    with io.open(B64, encoding="ascii") as fh:
-        raw = gzip.decompress(base64.b64decode(fh.read())).decode("utf-8")
-    files = json.loads(raw)
-    for rel, content in files.items():
+    spec = load_spec()
+    print("FILES", len(spec))
+    for rel, v in spec.items():
         p = os.path.join(ROOT, rel)
-        d = os.path.dirname(p)
-        if d and not os.path.isdir(d):
-            os.makedirs(d)
+        with io.open(p, encoding="utf-8", newline="") as fh:
+            a = fh.read()
+        if len(a) != v["len"]:
+            print("LEN MISMATCH", rel, len(a), v["len"])
+            sys.exit(1)
+        res, pos = [], 0
+        for i1, i2, new in v["ops"]:
+            res.append(a[pos:i1])
+            res.append(new)
+            pos = i2
+        res.append(a[pos:])
+        out = "".join(res)
         with io.open(p, "w", encoding="utf-8", newline="") as fh:
-            fh.write(content)
-        print("WROTE", rel, len(content))
-    for rel in files:
+            fh.write(out)
+        print("PATCHED", rel, len(a), "->", len(out))
+    for rel in spec:
         if rel.endswith(".js"):
             r = subprocess.run(["node", "--check", os.path.join(ROOT, rel)],
                                capture_output=True, text=True)

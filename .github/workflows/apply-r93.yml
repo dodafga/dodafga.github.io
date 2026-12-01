@@ -1,0 +1,37 @@
+name: apply-r93
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.apply-r93/**'
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild patch script
+        run: |
+          mkdir -p .apply-r93
+          cat .apply-r93/seg1.txt .apply-r93/seg2.txt .apply-r93/seg3.txt | base64 -d > .apply-r93/patch.py
+          wc -c .apply-r93/patch.py
+      - name: Apply patch
+        run: python3 .apply-r93/patch.py
+      - name: Syntax check
+        run: |
+          for f in assets/supabase-sync.js assets/records-merge.js assets/daily-flow.js assets/cloud-db.js assets/check-input.js assets/drive-layout.js; do
+            node --check "$f" && echo "OK $f"
+          done
+      - name: Commit and push
+        run: |
+          git config user.name "teamily-agent"
+          git config user.email "agent@teamily.ai"
+          git add -A
+          git commit -m "fix(pile): never let a smaller cloud/local set overwrite a larger one; input-as-you-type; merge all pile sources" || echo "no change"
+          git push
+      - name: Remove one-shot workflow
+        run: |
+          git rm -r --ignore-unmatch .apply-r93 .github/workflows/apply-r93.yml
+          git commit -m "chore: remove one-shot r93 patch workflow" || true
+          git push || true

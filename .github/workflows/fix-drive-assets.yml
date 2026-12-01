@@ -1,29 +1,11 @@
 name: fix-drive-assets
+# 2026-12-01：一次性修復工作已完成，此檔已停用（僅保留 workflow_dispatch，不會自動觸發）。
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/fix-drive-assets.yml'
 permissions:
-  contents: write
+  contents: read
 jobs:
-  fix:
+  noop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Apply patch
-        env:
-          PATCH_B64: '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'
-        run: python3 apply_patch.py
-      - name: Commit
-        run: |
-          git config user.name qc-bot
-          git config user.email qc-bot@users.noreply.github.com
-          git add -A
-          git commit -m 'fix(drive): repair corrupted check-input.js and drive-layout.js' || echo nochange
-          git push
-      - name: Self delete
-        run: |
-          git rm -f .github/workflows/fix-drive-assets.yml apply_patch.py
-          git commit -m 'chore: remove one-shot fix workflow'
-          git push
+      - run: echo "disabled"

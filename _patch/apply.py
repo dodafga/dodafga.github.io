@@ -13,7 +13,7 @@ def sh(*a):
 
 b64 = "".join(
     io.open(os.path.join(PD, "seg%d.txt" % i), encoding="ascii").read().strip()
-    for i in (1, 2, 3, 4)
+    for i in (1, 2, 3, 4, 5, 6)
 )
 print("b64 len =", len(b64))
 patches = json.loads(gzip.decompress(base64.b64decode(b64)).decode("utf-8"))
@@ -38,7 +38,7 @@ if not changed:
 sh("git", "config", "user.name", "teamily-agent")
 sh("git", "config", "user.email", "agent@teamily.ai")
 sh("git", "add", "-A")
-sh("git", "commit", "-m", "feat: drive cards merge + desktop tighten, progress daily default, make filename fixed, auto reconcile, auto-fill EL/dia")
+sh("git", "commit", "-m", "feat: drive cards merge + desktop tighten, progress daily default, make filename fixed, auto reconcile, auto-fill EL/dia, pile data backup+rescue")
 sh("git", "push", "origin", "HEAD:main")
 print("PUSHED", len(changed))
 

@@ -9,6 +9,9 @@
      - 步驟改為 4 步：1 今日查驗 → 2 照片上傳 → 3 樁位資料表 → 4 雲端。
    2026-12-01（第三次）：
      - 「歸檔設定（沿用第 1 步）」與「雲端存放」合併為一張「雲端」卡片。
+     - 「樁號修正」「舊。
+整合」已從 /drive/ 移除   2026-12-01（第三次）：
+     - 「歸檔設定（沿用第 1 步）」與「雲端存放」合併為一張「雲端」卡片。
      - 「樁號修正」「舊資料整合」已從 /drive/ 移除。
    該卡片由本檔自動建立並載入 check-input.js，
    因此 drive/index.html 不需要改動。
@@ -20,7 +23,7 @@
   var STEPS = [
     { key: "s2", n: 1, title: "今日查驗", short: "今日查驗", sub: "只輸入：今天哪幾支樁、各支的 EL 值與孔徑" },
     { key: "s3", n: 2, title: "照片上傳", short: "照片上傳", sub: "拍照或從相簿選，確認後上傳" },
-    { key: "s5", n: 3, title: "樁位資料表", short: "樁位資料", sub: "樁位量測與樁位資料建檔；可接收今日查驗套用的 EL／孔徑" },
+    { key: "s5", n: 3, title:雲端資料表", short雲端位資料", sub: 設定沿用第 1 步；並可把本機資料存上建檔、換裝置再載入；可接收今日查驗套用的 EL／孔徑" },
     { key: "s4", n: 4, title: "雲端", short: "雲端", sub: "歸檔設定沿用第 1 步；並可把本機資料存上雲端、換裝置再載入" }
   ];
 
@@ -71,7 +74,7 @@
       $("ciScript").addEventListener("load", mountIt);
       return;
     }
-    var s = document.createElement("script");
+    var s g document.createElement("script");
     s.id = "ciScript";
     s.src = "../assets/check-input.js?v=20261201g";
     s.onload = mountIt;
@@ -98,16 +101,20 @@
     }
 
     var c = {};
-    /* 第 1 步：今日查驗（原「查驗紀錄表（純輸入）」） */
-    c.s2 = byId("checkCard") || byTitle("今日查驗");
+    /* 第 1 步：今日查驗（原「查驗紀錄表（純輸入）」/* 2026-12-01：不可用 byTitle("暫存")，會誤抓「樁位資料（暫存／臨時修改）」 */
+    ） */
+    c.s2 = byI d( || byTitle("暫存 0") || null"checkCard") || byTitle("今日查驗");
     /* 第 2 步：照片上傳 */
     c.s3 = byTitle("照片上傳");
     c.s3b = byTitle("暫存");
     /* 第 3 步：樁位資料表 */
     c.s5 = byId("pileCard") || byTitle("樁位資料");
     /* 第 4 步：輸入資料（歸檔設定／已上傳／雲端存放） */
-    /* drive-archive-sync.js 會把標題改成「歸檔設定（沿用第 1 步）」，因此兩種標題都要認 */
-    c.s4 = byTitle("設定歸檔資料") || byTitle("歸檔設定") || byTitle("雲端");
+     || byTitle("雲端")/* drive-archive-sync.js 會把標題改成「歸檔設定（沿用第 1 步）」，因此兩種標題都要認 */
+    c.s4 = byTitle;
+    /* 2026-12-01：「歸檔設定」與「雲端存放」已合併成一張「雲端」卡片，
+       此時 s4 與 s4c 會指到同一個元件，只保留 s4，避免重複標記。 */
+    if (c.s4c && c.s4c === c.s4) c.s4c = null("設定歸檔資料") || byTitle("歸檔設定") || byTitle("雲端");
     c.s4b = byTitle("已上傳");
     c.s4c = byId("cloudCard") || byTitle("雲端存放");
     /* 2026-12-01：「歸檔設定」與「雲端存放」已合併成一張「雲端」卡片，

@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""r93 patch: 樁位資料／查驗紀錄 防覆蓋修正"""
+import io, os, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+changed = []
+
+def patch(rel, pairs):
+    p = os.path.join(ROOT, rel)
+    t = io.open(p, encoding='utf-8').read()
+    orig = t
+    for old, new in pairs:
+        if old not in t:
+            print('MISS', rel, '|', old[:70].replace('\n', ' '))
+            continue
+        if t.count(old) != 1:
+            print('AMBIG', rel, t.count(old), '|', old[:60])
+            continue
+        t = t.replace(old, new)
+        print('OK  ', rel, '|', old[:60].replace('\n', ' '))
+    if t != orig:
+        io.open(p, 'w', encoding='utf-8', newline='').write(t)
+        changed.append(rel)
+
+# ---------- 1. supabase-sync.js ----------
+patch('assets/supabase-sync.js', [
+    ('"inspection-pile-rename-snapshot","build-snapshot-local"',
+     '"inspection-pile-rename-snapshot","inspection-pile-measure-v1.bak","inspection-pile-measure-v1.corrupt","build-snapshot-local"'),
+    ('function _isPM(k){return /pile-measure/i.test(String(k||""))}',
+     'function _isPM(k){return /pile-measure/i.test(String(k||""))}function _isCI(k){return /check-input/i.test(String(k||""))}'),
+    ('else if(_isPM(o.key)){var la=_arr(s),ra=_arr(u);if(la&&ra&&ra.length<la.length){var mg=_mergePM(la,ra);if(mg.length>ra.length){try{m(o.key,JSON.stringify(mg))}catch(e){}r.push(o.key)}else if(m(o.key,u))n.push(o.key)}else if(m(o.key,u))n.push(o.key)}else if(m(o.key,u))n.push(o.key)',
+     'else if(_isPM(o.key)||_isCI(o.key)){var la=_arr(s),ra=_arr(u);if(la&&ra&&ra.length<la.length){var mg=_mergePM(la,ra);if(mg.length>ra.length){try{m(o.key,JSON.stringify(mg))}catch(e){}r.push(o.key)}else if(m(o.key,u))n.push(o.key)}else if(m(o.key,u))n.push(o.key)}else if(m(o.key,u))n.push(o.key)'),
+    ('if(null!=a&&_isPM(e[n])){try{var la=_arr(a);if(la){var ca=x["__cloud_"+e[n]];if(ca&&ca.length>la.length){var mg=_mergePM(ca,la);if(mg.length>la.length){a=JSON.stringify(mg);m(e[n],a)}}}}catch(err){}}',
+     'if(null!=a&&(_isPM(e[n])||_isCI(e[n]))){try{var la=_arr(a);if(la){var ca=x["__cloud_"+e[n]];if(ca&&ca.length>la.length){var mg=_mergePM(ca,la);if(mg.length>la.length){a=JSON.stringify(mg);m(e[n],a)}}}}catch(err){}}'),
+])
+
+# ---------- 2. records-merge.js ----------
+patch('assets/records-merge.js', [
+    ('function readPM(){try{var raw=localStorage.g

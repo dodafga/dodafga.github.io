@@ -25,6 +25,21 @@
   /* 以 src 為鍵共用同一個 iframe：同一個原版頁面只載入一次 */
   var frames = {};
 
+  /* 原版頁面自帶 <header>（品牌列＋導覽）。v2 外殼已有自己的頁籤，
+     因此 iframe 載入後把原版 header 隱藏，只保留內容，避免雙重導覽。
+     只改「顯示」，不動原版任何程式與資料。 */
+  function hideOrigHeader(f) {
+    try {
+      var d = f.contentDocument;
+      if (!d) return;
+      var h = d.querySelector('header');
+      if (h && h.style.display !== 'none') h.style.display = 'none';
+      /* 原版 header 若佔用固定高度，補回內容區的頂部間距 */
+      var m = d.querySelector('main');
+      if (m && !m.dataset.v2pad) { m.dataset.v2pad = '1'; m.style.paddingTop = '10px'; }
+    } catch (e) { }
+  }
+
   function frameFor(src, label) {
     if (frames[src]) return frames[src];
     var f = document.createElement('iframe');
@@ -32,6 +47,7 @@
     f.setAttribute('title', label);
     f.setAttribute('loading', 'eager');
     f.src = src;
+    f.addEventListener('load', function () { hideOrigHeader(f); });
     frames[src] = f;
     return f;
   }

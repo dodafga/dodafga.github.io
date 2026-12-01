@@ -1,4 +1,5 @@
 name: patch-drive-20261201
+# run 2
 on:
   push:
     paths:
@@ -20,7 +21,7 @@ jobs:
           git config user.name "dodafga"
           git config user.email "132368659+dodafga@users.noreply.github.com"
           git add drive/index.html assets/drive-layout.css
-          git commit -m "feat(drive): 移除舊今日查驗區塊、CSS 步驟順序改為 4 步、版本號 20261201a"
+          git commit -m "feat(drive): remove old daily card, 4-step layout, bump asset version"
           git push origin main
       - name: Self-delete
         run: |

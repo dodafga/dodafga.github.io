@@ -1,0 +1,17 @@
+name: apply-patch-v3
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-patch.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch
+        run: python3 _patch/apply.py

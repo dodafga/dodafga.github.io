@@ -66,7 +66,7 @@ sweep(document)})();</script>
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/drive-hist.css">
 <link rel="stylesheet" href="../assets/cam.css">
-<link rel="stylesheet" href="../assets/drive-layout.css?v=20261201a">
+<link rel="stylesheet" href="../assets/drive-layout.css?v=20261201c">
 <style>
 /* 連線狀態列（沿用 drive-page.js 的 id，外觀比照營造助手） */
 .connrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px;
@@ -415,9 +415,10 @@ html.camopen #camModal.camwrap{display:flex!important}
       </div>
     </div>
 
-    <div class="card">
+    <!-- ============ 雲端（歸檔設定 + 雲端存放，2026-12-01 合併） ============ -->
+    <div class="card" id="cloudCard">
       <div class="cardhd">
-        <h2>設定歸檔資料</h2>
+        <h2>雲端</h2>
         <span class="hintx" id="connTxt">尚未連線</span>
         <span class="dot" id="connDot" style="margin-left:0"></span>
       </div>
@@ -483,6 +484,13 @@ html.camopen #camModal.camwrap{display:flex!important}
       <div class="warnbox" id="relinkWarn" style="display:none">
         <b>需要重新授權。</b><span id="relinkWhy"></span><br>
         Google 的存取權杖只有 1 小時有效期，且瀏覽器端無法取得 refresh token，所以久未使用或關閉過瀏覽器後，必須手動再按一次授權。
+      </div>
+
+      <!-- 雲端存放／載入（本機暫存 → 雲端） -->
+      <div class="cloudsec">
+        <div class="cloudsec-h">雲端存放／載入</div>
+        <div class="hint2" style="margin:0 0 10px">暫存資料先存上雲端，換裝置再載入。</div>
+        <div id="cdbMount"></div>
       </div>
     </div>
 
@@ -577,15 +585,6 @@ html.camopen #camModal.camwrap{display:flex!important}
       </div>
       <div id="pmMount"></div>
       <div class="hint2" style="margin:10px 2px 0">這裡只做「暫存、輸入、臨時改資料」。要找舊資料、依日期或樁號查詢，請到 <a href="../progress/index.html">資料進度頁</a> 的「樁位資料查詢」。</div>
-    </div>
-
-    <!-- ============ 雲端存放／載入（本機暫存 → 雲端） ============ -->
-    <div class="card" id="cloudCard">
-      <div class="cardhd">
-        <h2>雲端存放</h2>
-        <span class="hintx">暫存資料先存上雲端，換裝置再載入</span>
-      </div>
-      <div id="cdbMount"></div>
     </div>
 
     <!-- 舊版上傳卡（保留 DOM 供 drive-page.js 綁定，不顯示） -->
@@ -707,7 +706,7 @@ html.camopen #camModal.camwrap{display:flex!important}
 </div>
 
 <script src="../assets/jszip.min.js"></script>
-<script src="../assets/core.js?v=20261126a"></script>
+<script src="../assets/core.js?v=20261201c"></script>
 <script src="../assets/store.js"></script>
 <script src="../assets/gdrive-token.js?v=20261129a"></script>
 <script src="../assets/gdrive.js"></script>
@@ -723,12 +722,12 @@ html.camopen #camModal.camwrap{display:flex!important}
 <script src="../assets/batch-del.js"></script>
 <script src="../assets/zoomlock.js"></script>
 <script src="../assets/cam.js?v=20261126c"></script>
-<script src="../assets/pile-measure.js?v=20261129b"></script>
+<script src="../assets/pile-measure.js?v=20261201g"></script>
 <script src="../assets/daily-flow.js?v=20261129c"></script>
 <script src="../assets/drive-v2.js"></script>
 <script src="../assets/drive-lib.js"></script>
-<script src="../assets/drive-layout.js?v=20261201a"></script>
-<script src="../assets/drive-archive-sync.js?v=20261129a"></script>
+<script src="../assets/drive-layout.js?v=20261201c"></script>
+<script src="../assets/drive-archive-sync.js?v=20261201c"></script>
 <script src="../assets/cloud-db.js"></script>
 <script src="../assets/supabase-sync.js?v=20261127c"></script>
 <script>

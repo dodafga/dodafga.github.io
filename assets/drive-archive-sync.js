@@ -68,10 +68,10 @@
     var p = cur.pile || "";
     if (d && p) {
       box.className = "arcsync ok";
-      box.innerHTML = "沿用第 1 步：<b>" + d + "</b>　樁號 <b>" + p + "</b>";
+      box.innerHTML = "歸檔設定沿用第 1 步：<b>" + d + "</b>　樁號 <b>" + p + "</b>";
     } else if (d) {
       box.className = "arcsync warn";
-      box.innerHTML = "沿用第 1 步：<b>" + d + "</b>　·　尚<b>未選樁號</b>，請回第 1 步選一支";
+      box.innerHTML = "歸檔設定沿用第 1 步：<b>" + d + "</b>　·　尚<b>未選樁號</b>，請回第 1 步選一支";
     } else {
       box.className = "arcsync warn";
       box.innerHTML = "尚未設定日期與樁號，請先回<b>第 1 步</b>設定";
@@ -151,9 +151,7 @@
     if (hd0 && hd0.nextSibling) card.insertBefore(box, hd0.nextSibling);
     else card.insertBefore(box, card.firstChild);
 
-    // 6) 卡片標題改為「歸檔設定（沿用第 1 步）」
-    var h2 = card.querySelector(".cardhd h2");
-    if (h2) h2.textContent = "歸檔設定（沿用第 1 步）";
+    // 6) 2026-12-01：歸檔設定已合併進「雲端」卡片，不再改標題。
 
     card.setAttribute("data-slimmed", "1");
     return true;

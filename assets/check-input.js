@@ -128,6 +128,38 @@
     return Array.isArray(a) ? a : [];
   }
 
+  /**
+   * 依「樁號」找樁位資料表裡的儀器高（m.el）與孔徑（m.dia）。
+   * 先找同日期，找不到再退而找該樁號最近一筆。
+   * @returns {{el:number|null, dia:number|null, date:string, exact:boolean}}
+   */
+  function pileDefaults(pile, dateISO) {
+    var out = { el: null, dia: null, date: '', exact: false };
+    if (!pile) return out;
+    var target = normDate(dateISO);
+    var pm = readPM();
+    var same = null, latest = null;
+
+    for (var i = 0; i < pm.length; i++) {
+      var r = pm[i];
+      if (String(r.pile || '').trim() !== String(pile).trim()) continue;
+      var m = r.m || {};
+      var el = num(m.el), dia = num(m.dia);
+      if (el == null && dia == null) continue;
+      var d = normDate(r.date);
+      if (target && d === target) { same = { el: el, dia: dia, date: d }; break; }
+      if (!latest || d > latest.date) latest = { el: el, dia: dia, date: d };
+    }
+
+    var hit = same || latest;
+    if (!hit) return out;
+    out.el = hit.el;
+    out.dia = hit.dia;
+    out.date = hit.date;
+    out.exact = !!same;
+    return out;
+  }
+
   function writePM(list) {
     return writeJSON(PM_KEY, list);
   }
@@ -240,6 +272,24 @@
       '.ci-pill b{color:#7a4f4e}',
       '.ci-pill.ok{background:#EDF1ED;border-color:#D3DED5;color:#2f6b45}',
       '.ci-pill.bad{background:#F8EDEC;border-color:#E5CFCD;color:#8a3b3b}',
+      '.ci-hint{margin-top:8px;padding:7px 10px;border-radius:8px;background:#EDF1ED;border:1px solid #D3DED5;color:#2f6b45;font-size:11.5px;line-height:1.6;display:none}',
+      '.ci-hint:not(:empty){display:block}',
+      '.ci-hint.warn{background:#F8EDEC;border-color:#E5CFCD;color:#8a3b3b}',
+      '.ci-auto{margin-top:12px;padding:11px 13px;border-radius:10px;border:1px solid #e6e2dd;background:#faf9f7;font-size:12.5px;line-height:1.75}',
+      '.ci-auto.ok{background:#EDF1ED;border-color:#D3DED5}',
+      '.ci-auto.bad{background:#F8EDEC;border-color:#E5CFCD}',
+      '.ci-auto .ca-h{font-weight:800;color:#1b1b1d;font-size:13px;margin-bottom:7px}',
+      '.ci-auto .ca-sub{font-weight:500;color:#8a8a90;font-size:11px;margin-left:4px}',
+      '.ci-auto .ca-line{margin-top:5px}',
+      '.ci-auto .ca-line.ok{color:#2f6b45;font-weight:700}',
+      '.ci-auto .ca-line.bad{color:#8a3b3b;font-weight:700}',
+      '.ci-auto .ca-line.warn{color:#8a6a2f}',
+      '.ci-auto .ca-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}',
+      '.ci-auto .ca-chip{background:#fff;border:1px solid #E5CFCD;color:#8a3b3b;border-radius:7px;padding:3px 9px;font-size:12px;font-weight:700;font-family:ui-monospace,Menlo,monospace}',
+      '.ci-auto .ca-chip.warn{border-color:#E3D6B8;color:#8a6a2f}',
+      '.ci-auto .ca-tip{margin-top:8px;color:#6b6b70;font-size:11.5px}',
+      '.ci-auto .ca-foot{margin-top:9px;padding-top:8px;border-top:1px solid rgba(0,0,0,.07);color:#5b5b60;font-size:11.5px}',
+      '.ci-auto .ca-none{color:#8a8a90}',
       '.ci-report{margin-top:12px;padding:11px 13px;border-radius:10px;font-size:12.5px;line-height:1.8;border:1px solid #e6e2dd;background:#faf9f7;color:#3a3a3e;display:none}',
       '.ci-report.on{display:block}',
       '.ci-report .rt{font-weight:700;margin-bottom:6px;color:#1b1b1d}',
@@ -302,7 +352,7 @@
       '<div class="ci-wrap">',
       '  <p class="ci-lead">',
       '    <b>這裡只做輸入，不聯動其他頁面的資料。</b>只問三件事：① 今天查驗哪幾支樁　② 各支樁的 EL 值　③ 各支樁的孔徑。<br>',
-      '    輸入完成後，用下方按鈕把 EL／孔徑<b>套用到「樁位資料表」</b>，或<b>核對樁位資料是否齊全</b>。',
+      '    輸入完成後，用下方按鈕把 EL／孔徑<b>套用到「樁位資料表」</b>。<b>樁位資料是否齊全會自動核對</b>，結果直接顯示在下方。',
       '  </p>',
       '  <div class="ci-grid">',
       '    <label class="ci-fld"><span>查驗日期 <span class="h">yyyy/mm/dd</span></span>',
@@ -314,11 +364,13 @@
       '    <label class="ci-fld"><span>孔徑 <span class="h">cm</span></span>',
       '      <input type="text" id="ciDia" inputmode="decimal" placeholder="例：60" autocomplete="off"></label>',
       '  </div>',
+      '  <div class="ci-hint" id="ciAutoHint"></div>',
       '  <div class="ci-row">',
       '    <button type="button" class="ci-btn primary" id="ciAdd">＋ 新增這支樁</button>',
       '    <button type="button" class="ci-btn ghost" id="ciClear">清空欄位</button>',
       '  </div>',
       '  <div class="ci-sum" id="ciSum"></div>',
+      '  <div class="ci-auto" id="ciAuto"></div>',
       '  <div class="ci-tblwrap">',
       '    <table class="ci-rec"><thead><tr>',
       '      <th class="c" style="width:42px">#</th>',
@@ -332,12 +384,13 @@
       '  <div class="ci-empty" id="ciEmpty">尚無查驗紀錄</div>',
       '  <div class="ci-row">',
       '    <button type="button" class="ci-btn primary" id="ciApply">⇩ 套用 EL／孔徑到樁位資料表</button>',
-      '    <button type="button" class="ci-btn ghost" id="ciCheck">✓ 核對樁位資料是否齊全</button>',
-      '  </div>',
+      '    <button type="button" class="ci-btn ghost" id="ciRescue">⟲ 找回樁位資料</button>',
+            '  </div>',
       '  <div class="ci-report" id="ciReport"></div>',
       '  <div class="ci-note">',
       '    <b>用途：</b>① 把本表的 EL／孔徑帶進「樁位資料表」（只覆蓋 EL 與孔徑，其他量測值不動）；',
-      '    ② 核對「有查驗但樁位資料缺」與「有樁位資料但當日沒查驗」兩種情況。',
+      '    ② <b>自動核對</b>：列出「有查驗、但樁位資料還沒有記錄」的樁號，以及「有樁位資料、但還沒有查驗」的樁號。',
+      '    ③ 若樁位資料不見了，按 <b>⟲ 找回樁位資料</b> 會掃描本機備份並補回。',
       '  </div>',
       '</div>'
     ].join('\n');
@@ -369,13 +422,56 @@
     pierEl.addEventListener('change', function () {
       pileEl.value = '';
       refreshPile();
+      fillFromPile();
     });
+
+    /* 選了樁號就自動帶入該樁號的儀器高與 D */
+    pileEl.addEventListener('change', fillFromPile);
+    dateEl.addEventListener('change', function () {
+      autoReconcile();
+      fillFromPile();
+    });
+
+    /**
+     * 自動帶入：EL = 樁位資料表該樁號的儀器高；孔徑 = D（不足 60 以 60 計）
+     * 已有手動輸入值時不覆蓋（除非是自動帶入的值）。
+     */
+    function fillFromPile() {
+      var pile = pileEl.value;
+      if (!pile) return;
+      var d = pileDefaults(pile, dateEl.value);
+      var hint = $('ciAutoHint');
+
+      if (d.el != null && !elEl.dataset.manual) {
+        elEl.value = String(d.el);
+        elEl.dataset.auto = '1';
+      }
+      if (d.dia != null && !diaEl.dataset.manual) {
+        diaEl.value = String(d.dia);
+        diaEl.dataset.auto = '1';
+      }
+
+      if (hint) {
+        if (d.el == null && d.dia == null) {
+          hint.className = 'ci-hint warn';
+          hint.textContent = '此樁號在「樁位資料表」還沒有儀器高／D，請手動輸入。';
+        } else {
+          hint.className = 'ci-hint';
+          hint.textContent = '已自動帶入' + (d.exact ? '' : '（' + isoToSlash(d.date) + ' 的紀錄）') +
+            '：儀器高 EL ' + (d.el == null ? '—' : d.el) +
+            '　·　D ' + (d.dia == null ? '—' : d.dia) + ' cm';
+        }
+      }
+    }
 
     /* 只允許數字與小數點／負號 */
     [elEl, diaEl].forEach(function (inp) {
       inp.addEventListener('input', function () {
         var v = String(this.value || '').replace(/[^0-9.\-]/g, '');
         if (v !== this.value) this.value = v;
+        /* 使用者自己改過就標記為手動，之後換樁號不再覆蓋 */
+        inp.dataset.manual = '1';
+        delete inp.dataset.auto;
       });
     });
 
@@ -396,6 +492,8 @@
           '<span class="ci-pill">日期 <b>' + Object.keys(dates).length + '</b> 天</span>' +
           '<span class="ci-pill">樁號 <b>' + Object.keys(piles).length + '</b> 支</span>';
       }
+
+      autoReconcile();
 
       list.forEach(function (r, i) {
         var tr = document.createElement('tr');
@@ -501,6 +599,10 @@
       elEl.value = '';
       diaEl.value = '';
       pileEl.value = '';
+      delete elEl.dataset.auto; delete elEl.dataset.manual;
+      delete diaEl.dataset.auto; delete diaEl.dataset.manual;
+      var h0 = $('ciAutoHint');
+      if (h0) { h0.className = 'ci-hint'; h0.textContent = ''; }
       toast('已新增：' + pile + '（' + isoToSlash(d) + '）');
     });
 
@@ -509,11 +611,56 @@
       pileEl.value = '';
       elEl.value = '';
       diaEl.value = '';
+      delete elEl.dataset.auto; delete elEl.dataset.manual;
+      delete diaEl.dataset.auto; delete diaEl.dataset.manual;
+      var h1 = $('ciAutoHint');
+      if (h1) { h1.className = 'ci-hint'; h1.textContent = ''; }
       refreshPile();
       dateEl.focus();
     });
 
     /* 套用 */
+    /* 找回樁位資料：掃描本機所有可能的舊鍵值與備份，合併回主資料 */
+    $('ciRescue').addEventListener('click', function () {
+      var PM = global.PileMeasure;
+      if (!PM || !PM._rescue) { toast('樁位資料模組未載入，請重新整理後再試', true); return; }
+      var r;
+      try { r = PM._rescue(); } catch (e) { toast('找回失敗：' + e.message, true); return; }
+
+      if (!r || !r.sources || !r.sources.length) {
+        /* 本機沒有 → 尝試從雲端備份取回 */
+        var CDB = global.CloudDB;
+        if (CDB && CDB.load) {
+          toast('本機沒有資料，正在從雲端備份取回…');
+          CDB.load().then(function (res) {
+            var n = res && res.pile ? res.pile : 0;
+            if (n) {
+              toast('已從雲端備份取回 ' + n + ' 筆樁位資料');
+            } else {
+              toast('雲端備份也沒有樁位資料', true);
+            }
+            render();
+            autoReconcile();
+          }).catch(function (e) {
+            toast('雲端取回失敗：' + (e && e.message ? e.message : e), true);
+          });
+          return;
+        }
+        toast('本機與雲端都找不到樁位資料', true);
+        return;
+      }
+      if (!r.restored) {
+        toast('已是最新，沒有需要補回的資料（現有 ' + (r.found ? r.found.length : 0) + ' 筆）');
+      } else {
+        toast('已找回 ' + r.restored + ' 筆樁位資料，共 ' + r.found.length + ' 筆');
+      }
+      try {
+        global.dispatchEvent(new StorageEvent('storage', { key: PM_KEY, newValue: null }));
+      } catch (e) { }
+      render();
+      autoReconcile();
+    });
+
     $('ciApply').addEventListener('click', function () {
       var all = rows();
       if (!all.length) { toast('查驗紀錄表還沒有資料', true); return; }
@@ -534,42 +681,51 @@
           : '<div class="ci-pill ok" style="margin-top:8px">全部都有對應的樁位資料</div>');
     });
 
-    /* 核對 */
-    $('ciCheck').addEventListener('click', function () {
-      var d = dateEl.value;
-      var r = reconcile(d);
-      var rep = $('ciReport');
-      rep.className = 'ci-report on';
+    /* 自動核對（不需按鈕，任何變動就重算） */
+    function autoReconcile() {
+      var box = $('ciAuto');
+      if (!box) return;
+      var r = reconcile('');
 
       if (!r.total) {
-        rep.innerHTML = '<div class="rt">核對結果</div><div class="rl">' +
-          esc(isoToSlash(d)) + ' 沒有任何查驗紀錄，無法核對。</div>';
+        box.className = 'ci-auto';
+        box.innerHTML = '<div class="ca-h">樁位資料核對</div>' +
+          '<div class="ca-none">尚無查驗紀錄，還無法核對。</div>';
         return;
       }
 
-      var head = r.complete
-        ? '<div class="ci-pill ok">✓ ' + esc(isoToSlash(d)) + ' 的樁位資料齊全（' + r.total + ' 支）</div>'
-        : '<div class="ci-pill bad">✗ ' + esc(isoToSlash(d)) + ' 有 ' + r.noPile.length + ' 支樁缺少樁位資料</div>';
-
-      var html = '<div class="rt">核對結果　' + esc(isoToSlash(d)) + '</div>' + head +
-        '<div style="margin-top:8px">查驗紀錄 <b>' + r.total + '</b> 筆　·　樁位資料 <b>' + r.pileCount + '</b> 筆</div>';
+      var html = '<div class="ca-h">樁位資料核對　<span class="ca-sub">自動檢核</span></div>';
 
       if (r.noPile.length) {
-        html += '<div class="rl" style="margin-top:8px">有查驗、但樁位資料缺（' + r.noPile.length + '）：<br>' +
-          r.noPile.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join('　') + '</div>';
+        box.className = 'ci-auto bad';
+        html += '<div class="ca-line bad">✗ 還有 <b>' + r.noPile.length + '</b> 支查驗還沒有樁位資料紀錄</div>';
+        html += '<div class="ca-chips">' +
+          r.noPile.map(function (x) { return '<span class="ca-chip">' + esc(x) + '</span>'; }).join('') +
+          '</div>';
+        html += '<div class="ca-tip">到「樁位資料表」補齊這幾支樁，或確認樁號是否輸入錯誤。</div>';
+      } else {
+        box.className = 'ci-auto ok';
+        html += '<div class="ca-line ok">✓ 全部 ' + r.total + ' 筆查驗都有對應的樁位資料</div>';
       }
+
       if (r.noCheck.length) {
-        html += '<div class="ro" style="margin-top:8px">有樁位資料、但當日沒查驗紀錄（' + r.noCheck.length + '）：<br>' +
-          r.noCheck.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join('　') + '</div>';
+        html += '<div class="ca-line warn">○ 另有 <b>' + r.noCheck.length + '</b> 支樁有樁位資料、但還沒有查驗紀錄</div>';
+        html += '<div class="ca-chips">' +
+          r.noCheck.map(function (x) { return '<span class="ca-chip warn">' + esc(x) + '</span>'; }).join('') +
+          '</div>';
       }
-      if (!r.noPile.length && !r.noCheck.length) {
-        html += '<div class="ci-pill ok" style="margin-top:8px">兩邊完全對得上</div>';
-      }
-      rep.innerHTML = html;
-    });
+
+      html += '<div class="ca-foot">查驗紀錄 <b>' + r.total + '</b> 筆　·　樁位資料 <b>' + r.pileCount + '</b> 筆</div>';
+      box.innerHTML = html;
+    }
 
     window.addEventListener('storage', function (e) {
       if (!e || e.key === CI_KEY || e.key === PM_KEY) render();
+    });
+
+    /* 樁位資料表在其他分頁被改寫時，回到本頁也重新核對 */
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) autoReconcile();
     });
 
     render();

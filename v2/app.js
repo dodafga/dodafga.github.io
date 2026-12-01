@@ -1,80 +1,71 @@
-/* 查驗助手 v2 · 主程式 */
+/* 查驗助手 v2 · 主程式
+ *
+ * 設計原則（依使用者要求）：
+ *   1. v2 不重寫任何 UI，也不建立自己的資料層。
+ *      每個頁籤用 iframe 載入「原查驗助手」的對應頁面，
+ *      因此版面、欄位、按鈕位置、用語、儲存行為、產出格式都與原版完全相同。
+ *   2. 同源 iframe 與外殼共用同一份 localStorage，資料完全一致，
+ *      不會產生第二份資料、不做任何遷移、不清理任何既有資料。
+ *   3. 同一個原版頁面只載入一次（例如 /progress/ 由「主紀錄表」與「資料表」共用），
+ *      避免同一頁跑兩份程式造成重複同步。
+ */
 (function (global) {
   'use strict';
-  var S = global.V2Store, U = global.V2UI;
-  var $ = U.$, $$ = U.$$;
 
-  var mounted = {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  var MODULES = {
-    records: { node: '#panel-records', mount: function (n) { global.V2Records.mount(n); } },
-    photo: { node: '#panel-photo', mount: function (n) { global.V2Photo.mount(n); } },
-    forms: { node: '#panel-forms', mount: function (n) { global.V2Forms.mount(n); } },
-    data: { node: '#panel-data', mount: function (n) { global.V2Data.mount(n); } }
+  var PANES = {
+    records: { src: '../progress/', label: '主紀錄表' },
+    photo: { src: '../drive/', label: '照片歸檔' },
+    forms: { src: '../make/', label: '表單製作' },
+    data: { src: '../progress/', label: '資料表' }
   };
 
+  /* 以 src 為鍵共用同一個 iframe：同一個原版頁面只載入一次 */
+  var frames = {};
+
+  function frameFor(src, label) {
+    if (frames[src]) return frames[src];
+    var f = document.createElement('iframe');
+    f.className = 'origframe';
+    f.setAttribute('title', label);
+    f.setAttribute('loading', 'eager');
+    f.src = src;
+    frames[src] = f;
+    return f;
+  }
+
+  function mount(name) {
+    var pane = $('#pane-' + name);
+    var cfg = PANES[name];
+    if (!pane || !cfg) return;
+    var f = frameFor(cfg.src, cfg.label);
+    if (f.parentNode !== pane) pane.appendChild(f);
+    var open = $('#openRaw');
+    if (open) open.href = cfg.src;
+  }
+
   function show(name) {
+    if (!PANES[name]) name = 'records';
     $$('.tab').forEach(function (b) {
       b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false');
     });
-    Object.keys(MODULES).forEach(function (k) {
-      var node = $(MODULES[k].node);
-      if (!node) return;
-      node.hidden = k !== name;
+    Object.keys(PANES).forEach(function (k) {
+      var p = $('#pane-' + k);
+      if (p) p.hidden = (k !== name);
     });
-    try {
-      var node = $(MODULES[name].node);
-      if (node) MODULES[name].mount(node);
-      mounted[name] = true;
-    } catch (e) { console.error(e); }
-    try { history.replaceState(null, '', '#' + name); } catch (e) {}
-  }
-
-  function updateChip() {
-    var st = S.stats();
-    var total = (st.inspect || 0) + (st.material || 0) + (st.data || 0) + (st.photo || 0) + (st.pile || 0);
-    var c = $('#chipCount');
-    if (c) c.textContent = String(total);
-    var chip = $('#syncChip');
-    if (chip) chip.title = '查驗 ' + (st.inspect || 0) + '｜材料 ' + (st.material || 0) + '｜資料 ' + (st.data || 0) +
-      '｜照片 ' + (st.photo || 0) + '｜樁位 ' + (st.pile || 0);
+    mount(name);
+    try { history.replaceState(null, '', '#' + name); } catch (e) { }
   }
 
   function init() {
-    /* 舊資料一次性匯入（只讀舊鍵、不寫回舊鍵） */
-    var migrated = 0;
-    try { migrated = S.migrateOnce(); } catch (e) { console.error(e); }
-
     $$('.tab').forEach(function (b) {
       b.addEventListener('click', function () { show(b.dataset.tab); });
     });
-
-    /* 資料變動時同步更新頂部統計，但不重繪目前面板（避免打斷輸入） */
-    S.on(function () { updateChip(); });
-    document.addEventListener('v2-data-changed', updateChip);
-
     var initial = (location.hash || '').replace('#', '');
-    if (!MODULES[initial]) initial = 'records';
+    if (!PANES[initial]) initial = 'records';
     show(initial);
-    updateChip();
-
-    if (migrated > 0) {
-      U.toast('已從舊版帶入 ' + migrated + ' 筆既有資料', 'ok', 5000);
-    }
-    if (S.IS_TEST) {
-      var chip = $('#syncChip');
-      if (chip) {
-        chip.classList.add('test');
-        chip.insertAdjacentHTML('afterbegin', '');
-        var badge = document.createElement('span');
-        badge.className = 'chip test';
-        badge.textContent = '測試模式';
-        chip.parentNode.insertBefore(badge, chip);
-        var sub = $('#sub');
-        if (sub) sub.textContent = 'TEST 環境 · 資料寫在 test- 鍵，不與正式資料混用';
-      }
-      document.title = '[TEST] 查驗助手 v2';
-    }
   }
 
   if (document.readyState === 'loading') {
@@ -83,5 +74,5 @@
     init();
   }
 
-  global.V2App = { show: show, updateChip: updateChip };
+  global.V2App = { show: show };
 })(window);

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#B07A2E">
+<title>[TEST] 查驗助手 v2 · 測試專用</title>
+<link rel="stylesheet" href="../../v2/app.css?v=20261202a">
+<style>
+  .testbar{background:#B07A2E;color:#fff;padding:7px 14px;font-size:12.5px;font-weight:700;text-align:center;letter-spacing:.3px}
+  .testbar .k{background:rgba(0,0,0,.18);border-radius:5px;padding:1px 6px;font-family:ui-monospace,monospace;margin:0 2px}
+  .harness{flex:1 1 auto;overflow:auto;background:#fff;padding:0}
+  .hcard{border:1px solid #e2ded9;border-radius:10px;margin:12px;padding:12px;background:#fcfbf9}
+  .hcard h3{margin:0 0 6px;font-size:14px}
+  .hcard .hint{font-size:12px;color:#6e6e74;line-height:1.7}
+  .hrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .hbtn{font:600 13px/1 inherit;padding:9px 14px;border-radius:8px;border:1px solid #dcd8d4;background:#fff;cursor:pointer}
+  .hbtn.p{background:#7a4f4e;color:#fff;border-color:#7a4f4e}
+  .hbtn.d{background:#fff;color:#a34a45;border-color:#e5cfcd}
+  .hstat{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+  .hstat .p{background:#f2f0ed;border:1px solid #e2ded9;border-radius:20px;padding:3px 10px}
+  .hstat b{color:#6b4443}
+  .hsel{font:600 13px/1 inherit;padding:8px 10px;border-radius:8px;border:1px solid #dcd8d4;background:#fff}
+</style>
+</head>
+<body>
+
+<div class="testbar">
+  ⚠ 測試專用頁面 · 所有資料寫入 <span class="k">test-*</span> 鍵 · 不上傳雲端 · 正式頁不會讀到
+</div>
+
+<header class="top">
+  <div class="top-row">
+    <div class="brand-badge" style="background:linear-gradient(135deg,#B07A2E,#8a5d16)">測</div>
+    <div class="brand-txt">
+      <h1>查驗助手 v2 <span style="font-size:11px;opacity:.8">TEST</span></h1>
+      <div class="sub">測試環境 · 資料完全隔離</div>
+    </div>
+    <div class="top-spacer"></div>
+    <a class="openlink" href="../../v2/" target="_blank" rel="noopener">↗ 開正式頁</a>
+  </div>
+</header>
+
+<main class="harness" id="harness">
+  <div class="hcard">
+    <h3>測試資料管理</h3>
+    <div class="hint">
+      這裡只處理 <b>test-</b> 開頭的鍵，正式資料（inspection-*、v2-*）完全碰不到。<br>
+      下方載入的原版頁面，其所有 localStorage 存取都會被自動加上 <b>test-</b> 前綴。
+    </div>
+    <div class="hstat" id="hstat"></div>
+    <div class="hrow">
+      <button class="hbtn p" id="hSeed">🌱 灌入測試資料</button>
+      <button class="hbtn" id="hDump">⬇ 匯出測試鍵 JSON</button>
+      <button class="hbtn d" id="hClear">🗑 清除全部測試鍵</button>
+    </div>
+  </div>
+
+  <div class="hcard">
+    <h3>載入原版頁面（測試模式）</h3>
+    <div class="hint">選一個原版頁面載入，驗證功能；所有寫入都進 test- 鍵。</div>
+    <div class="hrow">
+      <select class="hsel" id="hPage">
+        <option value="../../progress/">/progress/ 主紀錄表 · 材料 · 樁位查詢</option>
+        <option value="../../drive/">/drive/ 照片歸檔 · 今日查驗 · 樁位資料</option>
+        <option value="../../make/">/make/ 表單製作</option>
+      </select>
+      <button class="hbtn p" id="hLoad">載入</button>
+      <button class="hbtn" id="hUnload">卸載</button>
+    </div>
+  </div>
+
+  <div id="hHost"></div>
+</main>
+
+<!-- 測試隔離 shim 必須最先載入 -->
+<script src="../../assets/v2/test-shim.js?v=20261202a"></script>
+<script src="../../v2/orig-loader.js?v=20261202a"></script>
+<script>
+(function () {
+  'use strict';
+  var host = document.getElementById('hHost');
+
+  function testKeys() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('test-') === 0) out.push(k);
+      }
+    } catch (e) { }
+    return out;
+  }
+
+  function stat() {
+    var box = document.getElementById('hstat');
+    var keys = testKeys();
+    var groups = { '查驗紀錄': 0, '樁位資料': 0, '材料': 0, '照片': 0, '其他': 0 };
+    keys.forEach(function (k) {
+      var raw = localStorage.getItem(k) || '';
+      var n = 0;
+      try { var v = JSON.parse(raw); n = Array.isArray(v) ? v.length : (v && v.v && Array.isArray(v.v) ? v.v.length : 0); } catch (e) { }
+      if (/check-input|suite-data|log-rows/.test(k)) groups['查驗紀錄'] += n;
+      else if (/pile-measure/.test(k)) groups['樁位資料'] += n;
+      else if (/material/.test(k)) groups['材料'] += n;
+      else if (/photo|drive/.test(k)) groups['照片'] += n;
+      else groups['其他'] += n;
+    });
+    box.innerHTML = '';
+    Object.keys(groups).forEach(function (g) {
+      var s = document.createElement('span');
+      s.className = 'p';
+      s.innerHTML = g + ' <b>' + groups[g] + '</b> 筆';
+      box.appendChild(s);
+    });
+    var s2 = document.createElement('span');
+    s2.className = 'p';
+    s2.innerHTML = 'test- 鍵 <b>' + keys.length + '</b> 個';
+    box.appendChild(s2);
+  }
+
+  function seed() {
+    var base = '2026-12-02';
+    var piles = ['PR4-1', 'PR4-2', 'PR4-3', 'PR4-4', 'PR9-1'];
+    var logs = piles.map(function (p, i) {
+      return { id: 't' + i, date: base, inspector: '測試員', supervisor: '測試監造', location: p, pier: p.replace(/-\d+$/, ''), piers: [p.replace(/-\d+$/, '')], piles: [p] };
+    });
+    localStorage.setItem('inspection-suite-data-v1', JSON.stringify({
+      version: 1, piles: [], logs: logs, materials: []
+    }));
+    localStorage.setItem('inspection-pile-measure-v1', JSON.stringify(
+      piles.slice(0, 3).map(function (p, i) {
+        return { id: 'tp' + i, date: base, pile: p, pier: p.replace(/-\d+$/, ''), m: { '深度': '22.' + (i + 1), '鋼筋頂EL': '-11.' + i }, note: '測試資料' };
+      })
+    ));
+    localStorage.setItem('inspection-check-input-v1', JSON.stringify(
+      piles.map(function (p, i) { return { id: 'tc' + i, date: base, pile: p, pier: p.replace(/-\d+$/, '') }; })
+    ));
+    stat();
+    alert('已灌入測試資料（全部 test- 鍵）');
+  }
+
+  function dump() {
+    var out = { exportedAt: new Date().toISOString(), testKeysOnly: true, keys: {} };
+    testKeys().forEach(function (k) { out.keys[k] = localStorage.getItem(k); });
+    var blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'test-data-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { a.remove(); }, 3000);
+  }
+
+  function clear() {
+    if (!confirm('只會刪除 test- 開頭的鍵，正式資料不會被動到。確定？')) return;
+    var n = 0;
+    testKeys().forEach(function (k) { localStorage.removeItem(k); n++; });
+    stat();
+    alert('已清除 ' + n + ' 個測試鍵');
+  }
+
+  function loadPage() {
+    var src = document.getElementById('hPage').value;
+    host.innerHTML = '';
+    window.OrigLoader.load(host, src, '');
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    stat();
+    document.getElementById('hSeed').addEventListener('click', seed);
+    document.getElementById('hDump').addEventListener('click', dump);
+    document.getElementById('hClear').addEventListener('click', clear);
+    document.getElementById('hLoad').addEventListener('click', loadPage);
+    document.getElementById('hUnload').addEventListener('click', function () { host.innerHTML = ''; });
+  });
+})();
+</script>
+</body>
+</html>

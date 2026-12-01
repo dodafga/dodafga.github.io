@@ -1,9 +1,12 @@
 /* ============================================================
    查驗助手 · 相片歸檔：雙版面控制器
    桌機 >=1024px：所有區塊橫向並排（CSS grid）
-   手機 <1024px ：分 5 步，可上一步／下一步
+   手機 <1024px ：分 4 步，可上一步／下一步
 
-   2026-12-01：新增「查驗紀錄表（純輸入）」為第 3 步。
+   2026-12-01（第二次）：
+     - 舊的「今日查驗」區塊（dailyCard，人員／樁號選擇）已移除。
+     - 原本的「查驗紀錄表（純輸入）」改名為「今日查驗」，成為第 1 步。
+     - 步驟改為 4 步：1 今日查驗 → 2 照片上傳 → 3 樁位資料表 → 4 輸入資料。
    該卡片由本檔自動建立並載入 check-input.js，
    因此 drive/index.html 不需要改動。
    ============================================================ */
@@ -12,11 +15,10 @@
 
   var BREAK = 1024;          // 桌機門檻
   var STEPS = [
-    { key: "s1", n: 1, title: "設定查驗人員與日期", short: "人員日期", sub: "先確認今天誰查驗、誰監造" },
+    { key: "s2", n: 1, title: "今日查驗", short: "今日查驗", sub: "只輸入：今天哪幾支樁、各支的 EL 值與孔徑" },
     { key: "s3", n: 2, title: "照片上傳", short: "照片上傳", sub: "拍照或從相簿選，確認後上傳" },
-    { key: "s2", n: 3, title: "查驗紀錄表（純輸入）", short: "查驗紀錄", sub: "只輸入：今天哪幾支樁、各支的 EL 值與孔徑；不聯動其他頁面" },
-    { key: "s5", n: 4, title: "樁位資料表", short: "樁位資料", sub: "樁位量測與樁位資料建檔；可接收查驗紀錄表套用的 EL／孔徑" },
-    { key: "s4", n: 5, title: "輸入資料", short: "輸入資料", sub: "歸檔日期、樁號、浮水印與雲端" }
+    { key: "s5", n: 3, title: "樁位資料表", short: "樁位資料", sub: "樁位量測與樁位資料建檔；可接收今日查驗套用的 EL／孔徑" },
+    { key: "s4", n: 4, title: "輸入資料", short: "輸入資料", sub: "歸檔日期、樁號、浮水印與雲端" }
   ];
 
   var state = { mode: "", step: 0, cards: {}, built: false };
@@ -24,7 +26,7 @@
   function $(id) { return document.getElementById(id); }
   function mainEl() { return document.querySelector("main"); }
 
-  /* ---------- 建立「查驗紀錄表」卡片（若 HTML 沒有） ---------- */
+  /* ---------- 建立「今日查驗」卡片（若 HTML 沒有） ---------- */
   function ensureCheckCard() {
     if ($("checkCard")) return;
     var pile = $("pileCard");
@@ -36,7 +38,7 @@
     card.id = "checkCard";
     card.innerHTML =
       '<div class="cardhd">' +
-      '<h2>查驗紀錄表（純輸入）</h2>' +
+      '<h2>今日查驗</h2>' +
       '<span class="hintx">只輸入：樁號、EL 值、孔徑</span>' +
       '</div>' +
       '<div id="ciMount"></div>';
@@ -68,7 +70,7 @@
     }
     var s = document.createElement("script");
     s.id = "ciScript";
-    s.src = "../assets/check-input.js?v=20261201a";
+    s.src = "../assets/check-input.js?v=20261201b";
     s.onload = mountIt;
     s.onerror = function () {
       try { console.error("[ci] check-input.js 載入失敗"); } catch (e) { }
@@ -93,11 +95,14 @@
     }
 
     var c = {};
-    c.s1 = byId("dailyCard") || byTitle("今日查驗");
-    c.s2 = byId("checkCard") || byTitle("查驗紀錄表");
-    c.s5 = byId("pileCard") || byTitle("樁位資料");
+    /* 第 1 步：今日查驗（原「查驗紀錄表（純輸入）」） */
+    c.s2 = byId("checkCard") || byTitle("今日查驗");
+    /* 第 2 步：照片上傳 */
     c.s3 = byTitle("照片上傳");
     c.s3b = byTitle("暫存");
+    /* 第 3 步：樁位資料表 */
+    c.s5 = byId("pileCard") || byTitle("樁位資料");
+    /* 第 4 步：輸入資料（歸檔設定／已上傳／雲端存放） */
     /* drive-archive-sync.js 會把標題改成「歸檔設定（沿用第 1 步）」，因此兩種標題都要認 */
     c.s4 = byTitle("設定歸檔資料") || byTitle("歸檔設定");
     c.s4b = byTitle("已上傳");
@@ -115,9 +120,10 @@
   /* ---------- 標記卡片 ---------- */
   function tagCards(cards) {
     var map = [
-      ["s1", "1"], ["s3", "2"], ["s3b", "2"], ["s2", "3"],
-      ["s5", "4"],
-      ["s4", "5"], ["s4b", "5"], ["s4c", "5"]
+      ["s2", "1"],
+      ["s3", "2"], ["s3b", "2"],
+      ["s5", "3"],
+      ["s4", "4"], ["s4b", "4"], ["s4c", "4"]
     ];
     map.forEach(function (pair) {
       var el = cards[pair[0]];
@@ -163,8 +169,8 @@
     h.className = "dl-stephead";
     h.id = "dlStepHead";
     h.innerHTML = '<span class="sn" id="dlHeadN">1</span>' +
-      '<span class="stx"><b id="dlHeadT">設定查驗人員與日期</b>' +
-      '<span id="dlHeadS">先確認今天誰查驗、誰監造</span></span>';
+      '<span class="stx"><b id="dlHeadT">今日查驗</b>' +
+      '<span id="dlHeadS">只輸入：今天哪幾支樁、各支的 EL 值與孔徑</span></span>';
     main.insertBefore(h, $("dlSteps").nextSibling);
   }
 
@@ -176,7 +182,7 @@
     nav.id = "dlNav";
     nav.innerHTML =
       '<button type="button" class="dl-btn" id="dlPrev">‹ 上一步</button>' +
-      '<span class="dl-pos" id="dlPos">1 / 5</span>' +
+      '<span class="dl-pos" id="dlPos">1 / 4</span>' +
       '<button type="button" class="dl-btn primary" id="dlNext">下一步 ›</button>';
     main.appendChild(nav);
     $("dlPrev").addEventListener("click", function () { go(state.step - 1); });
@@ -195,7 +201,7 @@
     var hd = c3.querySelector(".cardhd");
     if (hd && hd.nextSibling) c3.insertBefore(box, hd.nextSibling);
     else c3.insertBefore(box, c3.firstChild);
-    $("dlArchGo").addEventListener("click", function () { go(4); });
+    $("dlArchGo").addEventListener("click", function () { go(3); });
   }
 
   function paintArchHint() {
@@ -240,10 +246,9 @@
 
     // 卡片顯示
     var show = {};
-    if (i === 0) { show.s1 = 1; }
+    if (i === 0) { show.s2 = 1; }
     else if (i === 1) { show.s3 = 1; show.s3b = 1; }
-    else if (i === 2) { show.s2 = 1; }
-    else if (i === 3) { show.s5 = 1; }
+    else if (i === 2) { show.s5 = 1; }
     else { show.s4 = 1; show.s4b = 1; show.s4c = 1; (cards.extra || []).forEach(function (el) { el.classList.add("dl-on"); }); }
 
     Object.keys(cards).forEach(function (k) {
@@ -252,7 +257,7 @@
       if (!el) return;
       el.classList.toggle("dl-on", !!show[k]);
     });
-    if (i !== 4) (cards.extra || []).forEach(function (el) { el.classList.remove("dl-on"); });
+    if (i !== STEPS.length - 1) (cards.extra || []).forEach(function (el) { el.classList.remove("dl-on"); });
 
     // 步驟列
     var bar = $("dlSteps");

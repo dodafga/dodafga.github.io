@@ -33,7 +33,8 @@
   };
 
   var listeners = [];
-  var migratedFlag = TEST_NS + 'migrated';
+  /* 正式頁寫 v2-migrated、測試頁寫 test-v2-migrated，兩者絕不交叉 */
+  var migratedFlag = (IS_TEST ? TEST_NS : NS) + 'migrated';
 
   function full(name) {
     var base = String(name).indexOf(NS) === 0 ? String(name).slice(NS.length) : String(name);

@@ -389,7 +389,7 @@
       '<div class="ci-wrap">',
       '  <p class="ci-lead">',
       '    <b>這裡只做輸入，不聯動其他頁面的資料。</b>只問三件事：① 今天查驗哪幾支樁　② 各支樁的 EL 值　③ 各支樁的孔徑。<br>',
-      '    輸入完成後，用下方按鈕把 EL／孔徑<b>套用到「樁位資料表」</b>。<b>樁位資料是否齊全會自動核對</b>，結果直接顯示在下方。',
+      '    輸入完成後，用下方按鈕把 EL／孔徑<b>套用到「樁位資料表」</b>。<b>樁位資料是否齊全會自動核對</b>，結果顯示在下方「樁位資料」區塊內。',
       '  </p>',
       '  <div class="ci-grid">',
       '    <label class="ci-fld"><span>查驗日期 <span class="h">yyyy/mm/dd</span></span>',
@@ -407,7 +407,6 @@
       '    <button type="button" class="ci-btn ghost" id="ciClear">清空欄位</button>',
       '  </div>',
       '  <div class="ci-sum" id="ciSum"></div>',
-      '  <div class="ci-auto" id="ciAuto"></div>',
       '  <div class="ci-tblwrap">',
       '    <table class="ci-rec"><thead><tr>',
       '      <th class="c" style="width:42px">#</th>',
@@ -426,7 +425,7 @@
       '  <div class="ci-report" id="ciReport"></div>',
       '  <div class="ci-note">',
       '    <b>用途：</b>① 把本表的 EL／孔徑帶進「樁位資料表」（只覆蓋 EL 與孔徑，其他量測值不動）；',
-      '    ② <b>自動核對</b>：列出「有查驗、但樁位資料還沒有記錄」的樁號，以及「有樁位資料、但還沒有查驗」的樁號。',
+      '    ② <b>自動核對</b>：依查驗日期列出「有查驗、但樁位資料還沒有記錄」的樁號，以及「有樁位資料、但查驗資料還沒齊全」的樁號；<b>結果顯示在「樁位資料」區塊內</b>。',
       '    ③ 若樁位資料不見了，按 <b>⟲ 找回樁位資料</b> 會掃描本機備份並補回。',
       '  </div>',
       '</div>'
@@ -719,41 +718,68 @@
           : '<div class="ci-pill ok" style="margin-top:8px">全部都有對應的樁位資料</div>');
     });
 
+    /* 核對結果一律顯示在「樁位資料」區塊內，不顯示在別的地方 */
+    function ensureReconHost() {
+      var host = $('pmRecon');
+      if (host) return host;
+      var pile = $('pileCard');
+      if (!pile) return null;
+      host = document.createElement('div');
+      host.id = 'pmRecon';
+      host.className = 'ci-auto';
+      var mountEl = $('pmMount');
+      if (mountEl && mountEl.parentNode === pile) {
+        pile.insertBefore(host, mountEl.nextSibling);
+      } else {
+        pile.appendChild(host);
+      }
+      return host;
+    }
+
+    /* 核對依「查驗日期」：優先用今日查驗的日期，其次用樁位資料的日期 */
+    function reconDate() {
+      var d = ($('ciDate') && $('ciDate').value) || ($('pmDate') && $('pmDate').value) || '';
+      return normDate(d || todayISO());
+    }
+
     /* 自動核對（不需按鈕，任何變動就重算） */
     function autoReconcile() {
-      var box = $('ciAuto');
+      var box = ensureReconHost();
       if (!box) return;
-      var r = reconcile('');
+      var date = reconDate();
+      var r = reconcile(date);
 
-      if (!r.total) {
+      if (!r.total && !r.pileCount) {
         box.className = 'ci-auto';
-        box.innerHTML = '<div class="ca-h">樁位資料核對</div>' +
-          '<div class="ca-none">尚無查驗紀錄，還無法核對。</div>';
+        box.innerHTML = '<div class="ca-h">樁位資料核對　<span class="ca-sub">' + esc(isoToSlash(date)) + '</span></div>' +
+          '<div class="ca-none">' + esc(isoToSlash(date)) + ' 尚無查驗紀錄與樁位資料。</div>';
         return;
       }
 
-      var html = '<div class="ca-h">樁位資料核對　<span class="ca-sub">自動檢核</span></div>';
+      var html = '<div class="ca-h">樁位資料核對　<span class="ca-sub">' + esc(isoToSlash(date)) + '　自動檢核</span></div>';
 
       if (r.noPile.length) {
         box.className = 'ci-auto bad';
-        html += '<div class="ca-line bad">✗ 還有 <b>' + r.noPile.length + '</b> 支查驗還沒有樁位資料紀錄</div>';
+        html += '<div class="ca-line bad">✗ 當日還有 <b>' + r.noPile.length + '</b> 支查驗還沒有樁位資料紀錄</div>';
         html += '<div class="ca-chips">' +
           r.noPile.map(function (x) { return '<span class="ca-chip">' + esc(x) + '</span>'; }).join('') +
           '</div>';
         html += '<div class="ca-tip">到「樁位資料表」補齊這幾支樁，或確認樁號是否輸入錯誤。</div>';
-      } else {
+      } else if (r.total) {
         box.className = 'ci-auto ok';
-        html += '<div class="ca-line ok">✓ 全部 ' + r.total + ' 筆查驗都有對應的樁位資料</div>';
+        html += '<div class="ca-line ok">✓ 當日 ' + r.total + ' 筆查驗都有對應的樁位資料</div>';
+      } else {
+        box.className = 'ci-auto';
       }
 
       if (r.noCheck.length) {
-        html += '<div class="ca-line warn">○ 另有 <b>' + r.noCheck.length + '</b> 支樁有樁位資料、但還沒有查驗紀錄</div>';
+        html += '<div class="ca-line warn">○ 當日另有 <b>' + r.noCheck.length + '</b> 支樁的查驗資料還沒齊全（有樁位資料、尚無查驗紀錄）</div>';
         html += '<div class="ca-chips">' +
           r.noCheck.map(function (x) { return '<span class="ca-chip warn">' + esc(x) + '</span>'; }).join('') +
           '</div>';
       }
 
-      html += '<div class="ca-foot">查驗紀錄 <b>' + r.total + '</b> 筆　·　樁位資料 <b>' + r.pileCount + '</b> 筆</div>';
+      html += '<div class="ca-foot">' + esc(isoToSlash(date)) + '　查驗紀錄 <b>' + r.total + '</b> 筆　·　樁位資料 <b>' + r.pileCount + '</b> 筆</div>';
       box.innerHTML = html;
     }
 
@@ -765,6 +791,32 @@
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) autoReconcile();
     });
+
+    /* 樁位資料區塊自己的日期一改，核對結果就跟著換日 */
+    function watchPmDate() {
+      var d = $('pmDate');
+      if (!d || d.__ciWatched) return;
+      d.__ciWatched = 1;
+      d.addEventListener('change', autoReconcile);
+      d.addEventListener('input', autoReconcile);
+    }
+    watchPmDate();
+    setTimeout(watchPmDate, 600);
+    setTimeout(watchPmDate, 2000);
+
+    /* 樁位資料在同一頁被新增／刪除時不會觸發 storage 事件，因此輕量輪詢重算 */
+    var lastSig = '';
+    function sig() {
+      try {
+        var pm = readPM(), ci = rows();
+        return pm.length + '|' + ci.length + '|' + (($('pmDate') && $('pmDate').value) || '') + '|' + (($('ciDate') && $('ciDate').value) || '');
+      } catch (e) { return ''; }
+    }
+    setInterval(function () {
+      if (document.hidden) return;
+      var s = sig();
+      if (s !== lastSig) { lastSig = s; autoReconcile(); }
+    }, 1500);
 
     render();
 

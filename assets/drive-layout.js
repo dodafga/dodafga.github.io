@@ -73,7 +73,7 @@
     }
     var s = document.createElement("script");
     s.id = "ciScript";
-    s.src = "../assets/check-input.js?v=20261201g";
+    s.src = "../assets/check-input.js?v=20261201h";
     s.onload = mountIt;
     s.onerror = function () {
       try { console.error("[ci] check-input.js 載入失敗"); } catch (e) { }

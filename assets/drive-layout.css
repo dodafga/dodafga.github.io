@@ -1,7 +1,7 @@
 /* ============================================================
    查驗助手 · 相片歸檔：雙版面
-   桌機（>=1024px）：各區塊橫向攤開、同一畫面並排
-   手機（<1024px）：分步驟（1 人員日期 → 2 照片上傳 → 3 樁號紀錄 → 4 輸入資料）
+   桌機（>=1024px）：各區塊橫向敞開、同一畫面並排
+   手機（<1024px）：分 5 步驟（1 人員日期 → 2 照片上傳 → 3 查驗紀錄表 → 4 樁位資料表 → 5 輸入資料）
    ============================================================ */
 
 /* ---------------- 桌機：並排 ---------------- */
@@ -22,10 +22,11 @@ main.dl-desktop > .dl-s1{order:1}
 main.dl-desktop > .dl-s3{order:2}
 main.dl-desktop > .dl-s3b{order:3}
 main.dl-desktop > .dl-s2{order:4}
-main.dl-desktop > .dl-s4{order:5}
-main.dl-desktop > .dl-s4b{order:6}
-main.dl-desktop > .dl-s4c{order:7;grid-column:1 / -1}
-main.dl-desktop > .dl-extra{order:8;grid-column:1 / -1}
+main.dl-desktop > .dl-s5{order:5}
+main.dl-desktop > .dl-s4{order:6}
+main.dl-desktop > .dl-s4b{order:7}
+main.dl-desktop > .dl-s4c{order:8;grid-column:1 / -1}
+main.dl-desktop > .dl-extra{order:9;grid-column:1 / -1}
 
 /* 桌機：卡片標題加上步驟序號徽章 */
 main.dl-desktop > .card[data-dl-step] > .cardhd > h2::before{
@@ -47,7 +48,7 @@ main.dl-mobile > .card.dl-on{display:block}
 /* 步驟列 */
 .dl-steps{
   position:sticky;top:0;z-index:45;
-  display:flex;gap:6px;
+  display:flex;gap:4px;
   margin:0 0 10px;
   padding:8px 0 9px;
   background:var(--bg,#F4F2EF);
@@ -56,17 +57,17 @@ main.dl-mobile > .card.dl-on{display:block}
 .dl-steps .dl-st{
   flex:1 1 0;min-width:0;
   display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:7px 3px 6px;
-  border:1px solid #dcd8d4;border-radius:11px;
+  padding:6px 2px 5px;
+  border:1px solid #dcd8d4;border-radius:10px;
   background:#fff;color:#6e6e74;
-  font-family:inherit;font-size:11px;font-weight:700;line-height:1.25;
+  font-family:inherit;font-size:10px;font-weight:700;line-height:1.2;
   cursor:pointer;-webkit-tap-highlight-color:transparent;
   text-align:center;
 }
 .dl-steps .dl-st .n{
   display:inline-flex;align-items:center;justify-content:center;
-  width:20px;height:20px;border-radius:50%;
-  background:#eceae7;color:#6e6e74;font-size:11.5px;font-weight:800;
+  width:18px;height:18px;border-radius:50%;
+  background:#eceae7;color:#6e6e74;font-size:10.5px;font-weight:800;
 }
 .dl-steps .dl-st .t{
   display:block;width:100%;
@@ -123,7 +124,7 @@ main.dl-mobile{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))!impor
   padding:0 2px;white-space:nowrap;
 }
 
-/* 第 3 步的歸檔設定提示條 */
+/* 歸檔設定提示條 */
 .dl-archhint{
   display:flex;align-items:center;gap:9px;flex-wrap:wrap;
   margin:0 0 10px;padding:10px 12px;

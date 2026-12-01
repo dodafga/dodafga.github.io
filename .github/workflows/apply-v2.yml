@@ -1,5 +1,8 @@
 name: apply-v2
 on:
+  push:
+    paths:
+      - '.apply-v2/**'
   workflow_dispatch:
 jobs:
   apply:

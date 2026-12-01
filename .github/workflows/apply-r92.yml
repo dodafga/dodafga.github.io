@@ -1,0 +1,27 @@
+name: apply-r92
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.apply-r92/**'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: python3 .apply-r92/patch.py
+      - name: Verify syntax
+        run: |
+          for f in assets/pile-measure.js assets/check-input.js assets/records-merge.js assets/supabase-sync.js; do
+            node --check "$f" && echo "SYNTAX OK $f"
+          done
+      - name: Commit and push
+        run: |
+          git config user.name "teamily-agent"
+          git config user.email "agent@teamily.ai"
+          git add -A
+          git commit -m "fix(pile): never overwrite pile data with a smaller set (merge on load/save/pull/push)"
+          git push

@@ -2,6 +2,10 @@
    查驗助手 · 相片歸檔：雙版面控制器
    桌機 >=1024px：所有區塊橫向並排（CSS grid）
    手機 <1024px ：分 5 步，可上一步／下一步
+
+   2026-12-01：新增「查驗紀錄表（純輸入）」為第 3 步。
+   該卡片由本檔自動建立並載入 check-input.js，
+   因此 drive/index.html 不需要改動。
    ============================================================ */
 (function (global) {
   "use strict";
@@ -19,6 +23,58 @@
 
   function $(id) { return document.getElementById(id); }
   function mainEl() { return document.querySelector("main"); }
+
+  /* ---------- 建立「查驗紀錄表」卡片（若 HTML 沒有） ---------- */
+  function ensureCheckCard() {
+    if ($("checkCard")) return;
+    var pile = $("pileCard");
+    var main = mainEl();
+    if (!main) return;
+
+    var card = document.createElement("div");
+    card.className = "card";
+    card.id = "checkCard";
+    card.innerHTML =
+      '<div class="cardhd">' +
+      '<h2>查驗紀錄表（純輸入）</h2>' +
+      '<span class="hintx">只輸入：樁號、EL 值、孔徑</span>' +
+      '</div>' +
+      '<div id="ciMount"></div>';
+
+    if (pile && pile.parentNode === main) main.insertBefore(card, pile);
+    else main.appendChild(card);
+  }
+
+  /* ---------- 載入並掛載 check-input.js ---------- */
+  function loadCheckInput() {
+    var host = $("ciMount");
+    if (!host) return;
+
+    function mountIt() {
+      if (!global.CheckInput || !global.CheckInput.mount) return;
+      if (host.getAttribute("data-ci-mounted") === "1") return;
+      try {
+        global.__ci = global.CheckInput.mount(host);
+        host.setAttribute("data-ci-mounted", "1");
+      } catch (e) {
+        try { console.error("[ci]", e); } catch (e2) { }
+      }
+    }
+
+    if (global.CheckInput) { mountIt(); return; }
+    if ($("ciScript")) {
+      $("ciScript").addEventListener("load", mountIt);
+      return;
+    }
+    var s = document.createElement("script");
+    s.id = "ciScript";
+    s.src = "../assets/check-input.js?v=20261201a";
+    s.onload = mountIt;
+    s.onerror = function () {
+      try { console.error("[ci] check-input.js 載入失敗"); } catch (e) { }
+    };
+    document.head.appendChild(s);
+  }
 
   /* ---------- 找出各區塊卡片 ---------- */
   function findCards() {
@@ -230,6 +286,10 @@
   function apply() {
     var main = mainEl();
     if (!main) return;
+
+    ensureCheckCard();
+    loadCheckInput();
+
     var cards = findCards();
     if (!cards) return;
     state.cards = cards;

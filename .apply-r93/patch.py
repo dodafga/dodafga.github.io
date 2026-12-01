@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""r93 patch: pile/check-input overwrite protection"""
+"""r93 patch: pile/check-input overwrite protection (v2)"""
 import io, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -399,6 +399,22 @@ html.camopen #camModal.camwrap{display:flex!important}
       <input type="file" id="fileInput2" accept="image/*" multiple hidden>
       <input type="file" id="camInput2" accept="image/*" capture="environment" hidden>
 
+      <!-- 2026-12-01：上傳區自己的歸檔資料（獨立輸入，不與今日查驗／樁位資料表共用） -->
+      <div class="arcsync" id="arcSync"></div>
+      <div class="grid2" style="margin-top:10px">
+        <label class="fld">
+          <span>歸檔日期</span>
+          <input type="date" id="fDate">
+        </label>
+        <label class="fld">
+          <span>樁號</span>
+          <select id="fStation">
+            <option value="">— 請先選擇日期 —</option>
+          </select>
+        </label>
+      </div>
+      <div class="hint2" id="stationHint" style="margin-top:8px"></div>
+
       <div class="pendbox" id="pendBox" style="display:none">
         <div class="pendhd">
           <b>待加入 <span id="pendCount">0</span> 張</b>
@@ -422,19 +438,6 @@ html.camopen #camModal.camwrap{display:flex!important}
         <span class="hintx" id="connTxt">尚未連線</span>
         <span class="dot" id="connDot" style="margin-left:0"></span>
       </div>
-      <div class="grid2">
-        <label class="fld">
-          <span>歸檔日期</span>
-          <input type="date" id="fDate">
-        </label>
-        <label class="fld">
-          <span>樁號</span>
-          <select id="fStation">
-            <option value="">— 請先選擇日期 —</option>
-          </select>
-        </label>
-      </div>
-      <div class="hint2" id="stationHint" style="margin-top:8px"></div>
 
       <div class="datefilter">
         <label class="dfchk">
@@ -723,13 +726,13 @@ html.camopen #camModal.camwrap{display:flex!important}
 <script src="../assets/zoomlock.js"></script>
 <script src="../assets/cam.js?v=20261126c"></script>
 <script src="../assets/pile-measure.js?v=20261201g"></script>
-<script src="../assets/daily-flow.js?v=20261201i"></script>
-<script src="../assets/drive-v2.js"></script>
+<script src="../assets/daily-flow.js?v=20261201j"></script>
+<script src="../assets/drive-v2.js?v=20261201j"></script>
 <script src="../assets/drive-lib.js"></script>
-<script src="../assets/drive-layout.js?v=20261201d"></script>
-<script src="../assets/drive-archive-sync.js?v=20261201c"></script>
+<script src="../assets/drive-layout.js?v=20261201j"></script>
+<script src="../assets/drive-archive-sync.js?v=20261201j"></script>
 <script src="../assets/cloud-db.js?v=20261201i"></script>
-<script src="../assets/supabase-sync.js?v=20261201i"></script>
+<script src="../assets/supabase-sync.js?v=20261201j"></script>
 <script>
 (function(){
   function boot(){

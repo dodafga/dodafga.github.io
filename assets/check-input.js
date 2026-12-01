@@ -135,7 +135,7 @@
     try {
       for (var i = 0; i < global.localStorage.length; i++) {
         var k = global.localStorage.key(i);
-        if (k && k !== PM_KEY && k !== PM_KEY + '.bak' && k !== PM_KEY + '.corrupt' && /pile/i.test(k)) cands.push(k);
+        if (k && k !== PM_KEY && k !== PM_KEY + '.bak' && k !== PM_KEY + '.corrupt' && /pile/i.test(k) && !/^test-/i.test(k)) cands.push(k);
       }
     } catch (e) { }
 
@@ -207,8 +207,16 @@
     var next = Array.isArray(list) ? list : [];
     var prev = readJSON(PM_KEY, null);
     var prevN = Array.isArray(prev) ? prev.length : 0;
-    if (!force && prevN > 0 && next.length < prevN) {
-      toast('偵測到筆數會從 ' + prevN + ' 減為 ' + next.length + '，已中止寫入以保護資料', true);
+    /* 2026-12-01：readPM() 會依 date|pile 去重並合併 .bak／舊鍵，
+       因此「合併後筆數」才是真正的既有筆數。若只拿主鍵原始長度當基準，
+       主鍵含重複列時會把正常的套用誤判成「筆數縮減」而中止寫入，
+       使用者看到「已套用 N 筆」但資料其實沒寫進去（＝按了沒反應）。
+       這裡改以 max(主鍵長度, 合併後長度) 為基準。 */
+    var prevMerged = 0;
+    try { prevMerged = readPM().length; } catch (e) { prevMerged = 0; }
+    var baseN = Math.max(prevN, prevMerged);
+    if (!force && baseN > 0 && next.length < baseN) {
+      toast('偵測到筆數會從 ' + baseN + ' 減為 ' + next.length + '，已中止寫入以保護資料', true);
       return false;
     }
     if (prevN > 0) {
@@ -404,18 +412,14 @@
     el.innerHTML = [
       '<div class="ci-wrap">',
       '  <p class="ci-lead">',
-      '    <b>這裡只做輸入，不聯動其他頁面的資料。</b>只問三件事：① 今天查驗哪幾支樁　② 各支樁的 EL 值　③ 各支樁的孔徑。<br>',
-      '    輸入完成後，用下方按鈕把 EL／孔徑<b>套用到「樁位資料表」</b>。<b>樁位資料是否齊全會自動核對</b>，結果顯示在下方「樁位資料」區塊內。',
+      '    <b>這裡只做輸入，不聯動其他頁面的資料。</b>只問兩件事：① 今天查驗哪幾支樁　② 各支樁的查驗紀錄。<br>',
+      '    <b>樁位資料是否齊全會自動核對</b>，結果顯示在下方「樁位資料」區塊內。',
       '  </p>',
       '  <div class="ci-grid">',
       '    <label class="ci-fld"><span>查驗日期 <span class="h">yyyy/mm/dd</span></span>',
       '      <input type="date" id="ciDate"></label>',
       '    <label class="ci-fld"><span>樁號 <span class="h">先選墩號，再選樁號</span></span>',
       '      <div class="ci-pick"><select id="ciPier"></select><select id="ciPile" disabled></select></div></label>',
-      '    <label class="ci-fld"><span>EL 值 <span class="h">此支樁</span></span>',
-      '      <input type="text" id="ciEl" inputmode="decimal" placeholder="例：-11.6" autocomplete="off"></label>',
-      '    <label class="ci-fld"><span>孔徑 <span class="h">cm</span></span>',
-      '      <input type="text" id="ciDia" inputmode="decimal" placeholder="例：60" autocomplete="off"></label>',
       '  </div>',
       '  <div class="ci-hint" id="ciAutoHint"></div>',
       '  <div class="ci-row">',
@@ -428,27 +432,22 @@
       '      <th class="c" style="width:42px">#</th>',
       '      <th style="width:104px">日期</th>',
       '      <th style="width:96px">樁號</th>',
-      '      <th style="width:104px">EL 值</th>',
-      '      <th style="width:96px">孔徑(cm)</th>',
       '      <th class="c" style="width:52px">操作</th>',
       '    </tr></thead><tbody id="ciBody"></tbody></table>',
       '  </div>',
       '  <div class="ci-empty" id="ciEmpty">尚無查驗紀錄</div>',
       '  <div class="ci-row">',
-      '    <button type="button" class="ci-btn primary" id="ciApply">⇩ 套用 EL／孔徑到樁位資料表</button>',
       '    <button type="button" class="ci-btn ghost" id="ciRescue">⟲ 找回樁位資料</button>',
             '  </div>',
       '  <div class="ci-report" id="ciReport"></div>',
       '  <div class="ci-note">',
-      '    <b>用途：</b>① 把本表的 EL／孔徑帶進「樁位資料表」（只覆蓋 EL 與孔徑，其他量測值不動）；',
-      '    ② <b>自動核對</b>：依查驗日期列出「有查驗、但樁位資料還沒有記錄」的樁號，以及「有樁位資料、但查驗資料還沒齊全」的樁號；<b>結果顯示在「樁位資料」區塊內</b>。',
-      '    ③ 若樁位資料不見了，按 <b>⟲ 找回樁位資料</b> 會掃描本機備份並補回。',
+      '    <b>用途：</b>① <b>自動核對</b>：依查驗日期列出「有查驗、但樁位資料還沒有記錄」的樁號，以及「有樁位資料、但查驗資料還沒齊全」的樁號；<b>結果顯示在「樁位資料」區塊內</b>。',
+      '    ② 若樁位資料不見了，按 <b>⟲ 找回樁位資料</b> 會掃描本機備份並補回。',
       '  </div>',
       '</div>'
     ].join('\n');
 
     var dateEl = $('ciDate'), pierEl = $('ciPier'), pileEl = $('ciPile');
-    var elEl = $('ciEl'), diaEl = $('ciDia');
 
     dateEl.value = todayISO();
     fillSelect(pierEl, pierList(), '— 選擇墩號 —');
@@ -474,58 +473,12 @@
     pierEl.addEventListener('change', function () {
       pileEl.value = '';
       refreshPile();
-      if (!elEl.dataset.manual && !diaEl.dataset.manual) fillFromPile();
     });
 
-    /* 選了樁號就自動帶入該樁號的儀器高與 D */
-    pileEl.addEventListener('change', fillFromPile);
+    /* 2026-12-01：今日查驗不再需要儀器高（EL）與孔徑，取消自動代入 */
+    pileEl.addEventListener('change', function () { });
     dateEl.addEventListener('change', function () {
       autoReconcile();
-      if (!elEl.dataset.manual && !diaEl.dataset.manual) fillFromPile();
-    });
-
-    /**
-     * 自動帶入：EL = 樁位資料表該樁號的儀器高；孔徑 = D（不足 60 以 60 計）
-     * 已有手動輸入值時不覆蓋（除非是自動帶入的值）。
-     */
-    function fillFromPile() {
-      var pile = pileEl.value;
-      if (!pile) return;
-      var d = pileDefaults(pile, dateEl.value);
-      var hint = $('ciAutoHint');
-
-      if (d.el != null && !elEl.dataset.manual) {
-        elEl.value = String(d.el);
-        elEl.dataset.auto = '1';
-      }
-      /* 孔徑：樁位資料有 D 就帶入，沒有就預設 D≧60cm */
-      if (!diaEl.dataset.manual) {
-        diaEl.value = String(d.dia != null ? d.dia : 60);
-        diaEl.dataset.auto = '1';
-      }
-
-      if (hint) {
-        if (d.el == null) {
-          hint.className = 'ci-hint warn';
-          hint.textContent = '此樁號在「樁位資料表」還沒有儀器高 EL，請手動輸入；孔徑已預設 D≧60cm。';
-        } else {
-          hint.className = 'ci-hint';
-          hint.textContent = '已自動帶入' + (d.exact ? '' : '（' + isoToSlash(d.date) + ' 的紀錄）') +
-            '：儀器高 EL ' + (d.el == null ? '—' : d.el) +
-            '　·　D ' + (d.dia == null ? '—' : d.dia) + ' cm';
-        }
-      }
-    }
-
-    /* 只允許數字與小數點／負號 */
-    [elEl, diaEl].forEach(function (inp) {
-      inp.addEventListener('input', function () {
-        var v = String(this.value || '').replace(/[^0-9.\-]/g, '');
-        if (v !== this.value) this.value = v;
-        /* 使用者自己改過就標記為手動，之後換樁號不再覆蓋 */
-        inp.dataset.manual = '1';
-        delete inp.dataset.auto;
-      });
     });
 
     function render() {
@@ -567,8 +520,6 @@
         td2.appendChild(sp);
         tr.appendChild(td2);
 
-        tr.appendChild(cellInput(r, 'el', '例：-11.6'));
-        tr.appendChild(cellInput(r, 'dia', '例：60'));
 
         var tdop = document.createElement('td');
         tdop.className = 'c';
@@ -593,39 +544,6 @@
       });
     }
 
-    function cellInput(r, field, ph) {
-      var td = document.createElement('td');
-      var inp = document.createElement('input');
-      inp.type = 'text';
-      inp.className = 'ci-cell';
-      inp.inputMode = 'decimal';
-      inp.value = r[field] == null ? '' : String(r[field]);
-      inp.placeholder = ph;
-      inp.setAttribute('aria-label', r.pile + ' ' + field);
-      inp.addEventListener('input', function () {
-        var v = String(this.value || '').replace(/[^0-9.\-]/g, '');
-        if (v !== this.value) this.value = v;
-      });
-      var commit = function () {
-        var list = rows();
-        for (var i = 0; i < list.length; i++) {
-          if (list[i].id === r.id) {
-            list[i][field] = num(this.value);
-            break;
-          }
-        }
-        if (saveRows(list)) toast('已更新 ' + r.pile + ' 的 ' + (field === 'el' ? 'EL 值' : '孔徑'));
-      };
-      inp.addEventListener('input', function () {
-        clearTimeout(inp.__ciT);
-        var self = this;
-        inp.__ciT = setTimeout(function () { commit.call(self); }, 500);
-      });
-      inp.addEventListener('change', commit);
-      td.appendChild(inp);
-      return td;
-    }
-
     /* 新增 */
     $('ciAdd').addEventListener('click', function () {
       var d = dateEl.value;
@@ -633,33 +551,20 @@
       if (!d) { toast('請填寫查驗日期', true); dateEl.focus(); return; }
       if (!pile) { toast('請選擇樁號', true); pileEl.focus(); return; }
 
-      var el = num(elEl.value), dia = num(diaEl.value);
-      if (el != null && !/^-?\d+(\.\d+)?$/.test(String(el))) { toast('EL 值只能是數字（目前是「' + el + '」）', true); elEl.focus(); return; }
-      if (dia != null && !/^\d+(\.\d+)?$/.test(String(dia))) { toast('孔徑只能是數字（目前是「' + dia + '」）', true); diaEl.focus(); return; }
-
       var list = rows();
       var dup = null;
       for (var i = 0; i < list.length; i++) {
         if (String(list[i].pile) === pile && normDate(list[i].date) === normDate(d)) { dup = list[i]; break; }
       }
       if (dup) {
-        if (el != null) dup.el = el;
-        if (dia != null) dup.dia = dia;
-        if (saveRows(list)) {
-          render();
-          toast(pile + ' 在 ' + isoToSlash(d) + ' 已有紀錄，已更新 EL／孔徑');
-        }
+        toast(pile + ' 在 ' + isoToSlash(d) + ' 已有紀錄');
         return;
       }
 
-      list.push({ id: uid(), date: d, pile: pile, el: el, dia: dia, createdAt: new Date().toISOString() });
+      list.push({ id: uid(), date: d, pile: pile, createdAt: new Date().toISOString() });
       if (!saveRows(list)) return;
       render();
-      elEl.value = '';
-      diaEl.value = '';
       pileEl.value = '';
-      delete elEl.dataset.auto; delete elEl.dataset.manual;
-      delete diaEl.dataset.auto; delete diaEl.dataset.manual;
       var h0 = $('ciAutoHint');
       if (h0) { h0.className = 'ci-hint'; h0.textContent = ''; }
       toast('已新增：' + pile + '（' + isoToSlash(d) + '）');
@@ -668,10 +573,6 @@
     $('ciClear').addEventListener('click', function () {
       pierEl.value = '';
       pileEl.value = '';
-      elEl.value = '';
-      diaEl.value = '';
-      delete elEl.dataset.auto; delete elEl.dataset.manual;
-      delete diaEl.dataset.auto; delete diaEl.dataset.manual;
       var h1 = $('ciAutoHint');
       if (h1) { h1.className = 'ci-hint'; h1.textContent = ''; }
       refreshPile();
@@ -718,26 +619,6 @@
       } catch (e) { }
       render();
       autoReconcile();
-    });
-
-    $('ciApply').addEventListener('click', function () {
-      var all = rows();
-      if (!all.length) { toast('查驗紀錄表還沒有資料', true); return; }
-      if (!global.confirm('把查驗紀錄表的 EL／孔徑，套用到「樁位資料表」的相同日期＋樁號？\n只會覆蓋 EL 與孔徑，其他量測值不會動。')) return;
-
-      var r = applyToPiles('');
-      var msg = '已套用 ' + r.applied + ' 筆到樁位資料表';
-      if (r.missing.length) msg += '；另有 ' + r.missing.length + ' 筆找不到對應樁位資料';
-      toast(msg, r.missing.length > 0);
-
-      var rep = $('ciReport');
-      rep.className = 'ci-report on';
-      rep.innerHTML = '<div class="rt">套用結果</div>' +
-        '<div>成功套用 <b>' + r.applied + '</b> 筆（EL／孔徑）。</div>' +
-        (r.missing.length
-          ? '<div class="rl" style="margin-top:6px">找不到對應樁位資料（請先到「樁位資料表」新增）：<br>' +
-            r.missing.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join('　') + '</div>'
-          : '<div class="ci-pill ok" style="margin-top:8px">全部都有對應的樁位資料</div>');
     });
 
     /* 核對結果一律顯示在「樁位資料」區塊內，不顯示在別的地方 */

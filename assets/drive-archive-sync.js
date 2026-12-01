@@ -42,23 +42,13 @@
     return true;
   }
 
+  /* 2026-12-01：上傳區的「日期／樁號／歸檔資料」改為獨立輸入。
+     不再由第 1 步「今日查驗」同步寫入 #fDate / #fStation，
+     兩邊互不影響；這裡只讀上傳區自己的欄位來畫摘要。 */
   function syncFields() {
-    var cur = readCur();
     var dEl = $("fDate");
     var sEl = $("fStation");
-
-    if (dEl && cur.date && dEl.value !== cur.date) {
-      dEl.value = cur.date;
-      try { dEl.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {}
-    }
-    if (sEl && cur.pile) {
-      ensureOption(sEl, cur.pile);
-      if (sEl.value !== cur.pile) {
-        sEl.value = cur.pile;
-        try { sEl.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {}
-      }
-    }
-    paintSummary(cur);
+    paintSummary({ date: (dEl && dEl.value) || "", pile: (sEl && sEl.value) || "" });
   }
 
   function paintSummary(cur) {
@@ -68,13 +58,13 @@
     var p = cur.pile || "";
     if (d && p) {
       box.className = "arcsync ok";
-      box.innerHTML = "歸檔設定沿用第 1 步：<b>" + d + "</b>　樁號 <b>" + p + "</b>";
+      box.innerHTML = "上傳區歸檔設定：<b>" + d + "</b>　樁號 <b>" + p + "</b>";
     } else if (d) {
       box.className = "arcsync warn";
-      box.innerHTML = "歸檔設定沿用第 1 步：<b>" + d + "</b>　·　尚<b>未選樁號</b>，請回第 1 步選一支";
+      box.innerHTML = "上傳區歸檔設定：<b>" + d + "</b>　·　尚<b>未選樁號</b>，請在上方選一支";
     } else {
       box.className = "arcsync warn";
-      box.innerHTML = "尚未設定日期與樁號，請先回<b>第 1 步</b>設定";
+      box.innerHTML = "尚未設定日期與樁號，請在上方<b>歸檔日期／樁號</b>設定";
     }
   }
 
@@ -121,6 +111,12 @@
   }
 
   function slimArchiveCard() {
+    /* 2026-12-01：歸檔日期／樁號已搬到「照片上傳」卡片內獨立輸入，
+       原本「收合歸檔卡片」的邏輯不再適用（會誤把上傳區的欄位收起來）。 */
+    return true;
+  }
+
+  function slimArchiveCardLegacy() {
     var dEl = $("fDate");
     if (!dEl) return false;
     var card = dEl.closest ? dEl.closest(".card") : null;
@@ -175,12 +171,13 @@
     boot();
   }
 
-  window.addEventListener("daily-staff-changed", function () { setTimeout(syncFields, 0); });
-  window.addEventListener("storage", function (e) {
-    if (!e || e.key === CUR_KEY) setTimeout(syncFields, 0);
+  /* 只跟上傳區自己的欄位變動，不再監聽第 1 步 */
+  ["fDate", "fStation"].forEach(function (id) {
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener("change", function () { setTimeout(syncFields, 0); });
+    el.addEventListener("input", function () { setTimeout(syncFields, 0); });
   });
-  // 第 1 步按「開始今日查驗」後也可能只改 DOM，定時輕量校正
-  setInterval(syncFields, 2000);
 
   global.DriveArchiveSync = { sync: syncFields, readCur: readCur };
 })(typeof window !== "undefined" ? window : this);

@@ -1,0 +1,103 @@
+name: patch-drive-20261201
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-drive-20261201.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Patch files
+        run: |
+          python3 - <<'PY'
+          import io, re, sys
+
+          # ---------- drive/index.html ----------
+          p = 'drive/index.html'
+          s = io.open(p, encoding='utf-8').read()
+          before = len(s)
+
+          # 1) 移除舊「今日查驗」區塊（含註解與 dailyCard 卡片）
+          pat = re.compile(
+              r'[ \t]*<!--\s*=+\s*今日查驗（人員只問一次.*?-->\s*'
+              r'<div class="card" id="dailyCard">.*?\n[ \t]*</div>\s*\n',
+              re.S)
+          s2, n1 = pat.subn(
+              '    <!-- 2026-12-01：舊「今日查驗」區塊已移除；\n'
+              '         「查驗紀錄表（純輸入）」改名為「今日查驗」，由 drive-layout.js 自動建立。 -->\n',
+              s)
+          if n1 != 1:
+              print('FAIL: dailyCard block matches =', n1); sys.exit(1)
+          s = s2
+
+          # 2) 移除 mountDaily 呼叫
+          pat2 = re.compile(r'[ \t]*try\{\s*if\(window\.DailyFlow&&document\.getElementById\(\'dailyMount\'\)\).*?\n')
+          s2, n2 = pat2.subn('', s)
+          if n2 != 1:
+              print('FAIL: mountDaily matches =', n2); sys.exit(1)
+          s = s2
+
+          # 3) 版本號
+          s = s.replace('drive-layout.css?v=20261129a', 'drive-layout.css?v=20261201a')
+          s = s.replace('drive-layout.js?v=20261129a', 'drive-layout.js?v=20261201a')
+
+          io.open(p, 'w', encoding='utf-8').write(s)
+          print('index.html', before, '->', len(s))
+
+          # ---------- assets/drive-layout.css ----------
+          c = 'assets/drive-layout.css'
+          t = io.open(c, encoding='utf-8').read()
+          t = t.replace(
+              '手機（<1024px）：分 5 步驟（1 人員日期 → 2 照片上傳 → 3 查驗紀錄表 → 4 樁位資料表 → 5 輸入資料）',
+              '手機（<1024px）：分 4 步驟（1 今日查驗 → 2 照片上傳 → 3 樁位資料表 → 4 輸入資料）')
+          old_order = (
+              'main.dl-desktop > .dl-s1{order:1}\n'
+              'main.dl-desktop > .dl-s3{order:2}\n'
+              'main.dl-desktop > .dl-s3b{order:3}\n'
+              'main.dl-desktop > .dl-s2{order:4}\n'
+              'main.dl-desktop > .dl-s5{order:5}\n'
+              'main.dl-desktop > .dl-s4{order:6}\n'
+              'main.dl-desktop > .dl-s4b{order:7}\n'
+              'main.dl-desktop > .dl-s4c{order:8;grid-column:1 / -1}\n'
+              'main.dl-desktop > .dl-extra{order:9;grid-column:1 / -1}')
+          new_order = (
+              'main.dl-desktop > .dl-s2{order:1}\n'
+              'main.dl-desktop > .dl-s3{order:2}\n'
+              'main.dl-desktop > .dl-s3b{order:3}\n'
+              'main.dl-desktop > .dl-s5{order:4}\n'
+              'main.dl-desktop > .dl-s4{order:5}\n'
+              'main.dl-desktop > .dl-s4b{order:6}\n'
+              'main.dl-desktop > .dl-s4c{order:7;grid-column:1 / -1}\n'
+              'main.dl-desktop > .dl-extra{order:8;grid-column:1 / -1}')
+          if old_order not in t:
+              print('FAIL: css order block not found'); sys.exit(1)
+          t = t.replace(old_order, new_order)
+          io.open(c, 'w', encoding='utf-8').write(t)
+          print('css ok')
+
+          # ---------- 驗證 ----------
+          h = io.open('drive/index.html', encoding='utf-8').read()
+          assert 'id="dailyCard"' not in h, 'dailyCard still present'
+          assert 'dailyMount' not in h, 'dailyMount still present'
+          assert 'drive-layout.js?v=20261201a' in h
+          assert 'drive-layout.css?v=20261201a' in h
+          print('VERIFY OK')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "dodafga"
+          git config user.email "132368659+dodafga@users.noreply.github.com"
+          git add drive/index.html assets/drive-layout.css
+          git commit -m "feat(drive): 移除舊今日查驗區塊、CSS 步驟順序改為 4 步、版本號 20261201a" || echo "nothing to commit"
+          git push origin main
+      - name: Self-delete workflow
+        run: |
+          git rm -f .github/workflows/patch-drive-20261201.yml
+          git commit -m "chore: remove one-shot patch workflow"
+          git push origin main

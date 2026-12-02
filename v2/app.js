@@ -8,6 +8,8 @@
  *      不會產生第二份資料、不做任何遷移、不清理任何既有資料。
  *   3. 同一個原版頁面只載入一次（例如 /progress/ 由「主紀錄表」與「資料表」共用），
  *      避免同一頁跑兩份程式造成重複同步。
+ *   4. 「查驗單」「相片表」都來自原版 /make/ 同一頁，只是各自只顯示對應區塊，
+ *      內容與原版完全一致，沒有另外做一套。
  */
 (function (global) {
   'use strict';
@@ -16,10 +18,11 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var PANES = {
-    records: { src: '../progress/', label: '主紀錄表' },
-    photo: { src: '../drive/', label: '照片歸檔' },
-    forms: { src: '../make/', label: '表單製作' },
-    data: { src: '../progress/', label: '資料表' }
+    records:    { src: '../progress/', label: '主紀錄表' },
+    photo:      { src: '../drive/',    label: '照片歸檔' },
+    form:       { src: '../make/',     label: '查驗單', only: 'blkForm' },
+    phototable: { src: '../make/',     label: '相片表', only: 'blkPhoto' },
+    data:       { src: '../progress/', label: '資料表' }
   };
 
   /* 以 src 為鍵共用同一個 iframe：同一個原版頁面只載入一次 */
@@ -34,9 +37,30 @@
       if (!d) return;
       var h = d.querySelector('header');
       if (h && h.style.display !== 'none') h.style.display = 'none';
-      /* 原版 header 若佔用固定高度，補回內容區的頂部間距 */
       var m = d.querySelector('main');
       if (m && !m.dataset.v2pad) { m.dataset.v2pad = '1'; m.style.paddingTop = '10px'; }
+    } catch (e) { }
+  }
+
+  /* 只顯示原版 /make/ 的某一個區塊（查驗單 blkForm / 相片表 blkPhoto）。
+     這是「顯示過濾」，原版程式、資料、按鈕行為完全不受影響。 */
+  function showOnlyBlock(f, blockId) {
+    try {
+      var d = f.contentDocument;
+      if (!d) return;
+      var blocks = d.querySelectorAll('.blocks > section.card');
+      if (!blocks.length) return;
+      var found = false;
+      for (var i = 0; i < blocks.length; i++) {
+        var el = blocks[i];
+        var keep = (el.id === blockId);
+        if (keep) found = true;
+        el.style.display = keep ? '' : 'none';
+      }
+      if (found) {
+        var wrap = d.querySelector('.wrap');
+        if (wrap) wrap.style.paddingTop = '4px';
+      }
     } catch (e) { }
   }
 
@@ -60,6 +84,14 @@
     if (f.parentNode !== pane) pane.appendChild(f);
     var open = $('#openRaw');
     if (open) open.href = cfg.src;
+    /* 等 iframe 就緒後套用區塊過濾 */
+    if (cfg.only) {
+      var apply = function () { showOnlyBlock(f, cfg.only); };
+      apply();
+      try { f.contentWindow.addEventListener('load', apply); } catch (e) { }
+      setTimeout(apply, 120);
+      setTimeout(apply, 500);
+    }
   }
 
   function show(name) {

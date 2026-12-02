@@ -1,1 +1,51 @@
-$(cat /workspace/.github/workflows/restore-before-make.yml)
+name: restore-before-make
+on:
+  push:
+    paths: ['.restore-trigger']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: git config + backup tag
+        run: |
+          git config user.name dodafga
+          git config user.email dodafga@users.noreply.github.com
+          git tag -f backup-before-restore-20261202 f79f8d48514ad2a11a5f615b66cbf177581b2145
+          git push -f origin refs/tags/backup-before-restore-20261202
+      - name: restore form and photo from 319235a9b0
+        run: |
+          git checkout 319235a9b0 -- form photo
+          ls form photo
+      - name: write index.html and settings/index.html
+        run: python3 _restore_apply.py
+      - name: remove make and its assets
+        run: |
+          git rm -r --ignore-unmatch make
+          git rm --ignore-unmatch assets/formbuilder.js assets/photobuilder.js assets/photo-stage.js assets/make-xlsx.js assets/att-xlsx.js assets/form-no.js assets/template-form.docx assets/template-photo.docx
+          git rm --ignore-unmatch test/index.html
+      - name: verify
+        run: |
+          set -e
+          if grep -q "表單製作" index.html; then echo "FAIL"; exit 1; fi
+          if grep -q "make/index.html" index.html settings/index.html; then echo "FAIL make link"; exit 1; fi
+          test -f form/index.html
+          test -f photo/index.html
+          echo "form=$(grep -c 'data-mode="form"' index.html) photo=$(grep -c 'data-mode="photo"' index.html)"
+          echo OK
+      - name: commit and push
+        run: |
+          git add -A
+          git commit -m "revert: 移除「表單製作」，恢復原版「查驗單」「相片表」兩頁（form/photo 還原至 319235a9b0）"
+          git push origin HEAD:main
+      - name: self delete
+        if: always()
+        run: |
+          git rm -f .github/workflows/restore-before-make.yml .restore-trigger _restore_apply.py || true
+          git commit -m "chore: remove one-shot restore workflow" || true
+          git push origin HEAD:main || true

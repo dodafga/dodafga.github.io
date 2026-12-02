@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>測試資料清除工具</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--dim:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#3b82f6}
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;background:var(--bg);color:var(--txt);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .badge{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+  .b-ok{background:rgba(34,197,94,.15);color:var(--ok)}
+  .b-warn{background:rgba(245,158,11,.15);color:var(--warn)}
+  .b-bad{background:rgba(239,68,68,.15);color:var(--bad)}
+  .b-dim{background:rgba(148,163,184,.15);color:var(--dim)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:500;font-size:12px}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  button{font:inherit;font-weight:600;border:0;border-radius:9px;padding:11px 18px;cursor:pointer;margin:6px 6px 0 0}
+  .btn-main{background:var(--acc);color:#fff}
+  .btn-main:disabled{background:#475569;color:#94a3b8;cursor:not-allowed}
+  .btn-danger{background:var(--bad);color:#fff}
+  .btn-ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  .log{background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:12px;max-height:260px;overflow:auto;white-space:pre-wrap;color:#cbd5e1}
+  .warnbox{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:12px;font-size:13px;color:#fcd34d;margin-bottom:14px}
+  .okbox{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35);border-radius:10px;padding:12px;font-size:13px;color:#86efac;margin-bottom:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .k{color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧹 測試資料清除工具</h1>
+  <div class="sub">清除本機瀏覽器裡殘留的測試樁位／查驗紀錄，並把雲端還原成真實資料。<br>此頁不屬於正式查驗助手，不會被正式頁面讀取。</div>
+
+  <div class="warnbox">
+    <b>使用方式：</b>在<b>每一台</b>開過查驗助手的裝置（手機、電腦）各開一次這個頁面，按「清除本機測試資料」。<br>
+    原因：舊版同步會把「本機筆數較多」的資料合併推回雲端，所以只要有一台裝置還留著測試資料，雲端就會被推回去。
+  </div>
+
+  <div class="card">
+    <h2>① 本機現況 <span id="stBadge" class="badge b-dim">檢查中</span></h2>
+    <table>
+      <thead><tr><th>資料</th><th class="num">總筆數</th><th class="num">測試筆數</th><th class="num">真實筆數</th></tr></thead>
+      <tbody id="tbl"><tr><td colspan="4" class="k">讀取中…</td></tr></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <button class="btn-main" id="btnLocal" disabled>清除本機測試資料</button>
+      <button class="btn-ghost" id="btnReload">重新檢查</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② 雲端現況 <span id="stCloud" class="badge b-dim">未檢查</span></h2>
+    <table>
+      <thead><tr><th>雲端鍵</th><th class="num">總筆數</th><th class="num">測試筆數</th></tr></thead>
+      <tbody id="tblCloud"><tr><td colspan="3" class="k">按下方按鈕檢查</td></tr></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <button class="btn-ghost" id="btnCloud">檢查雲端</button>
+      <button class="btn-danger" id="btnCloudFix" disabled>清除雲端測試資料</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 執行紀錄</h2>
+    <div class="log" id="log">待命。</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SB="https://ohwrzcrmdmqnxbxjfuus.supabase.co";
+  var KEY="sb_publishable_QRBZ59wj7F4iTJTCraJzHQ_SvL8AbMv";
+  var TABLE="app_state";
+
+  /* 測試資料辨識規則：只認「明確是測試」的 id / 標記，不靠樁號猜測 */
+  var TEST_IDS = (function(){
+    var s={};
+    for(var i=1;i<=19;i++) s["pU"+i]=1;      // 2026-11-30 PR9-1..19 批次測試
+    for(var j=1;j<=5;j++)  s["c"+j]=1;       // 2026-11-01 PR1-1..9 測試
+    for(var k=1;k<=5;k++)  s["pX"+k]=1;      // 2026-12-01 PR4-1..5 測試
+    s["tp0"]=1; s["tp1"]=1; s["tp2"]=1;      // 2026-12-02 note=測試資料
+    s["p1796114555465gg6gq"]=1;              // 2026-11-27 PR4-1 測試
+    s["p1796114557908ybjdw"]=1;              // 2026-11-27 PR4-2 測試
+    s["p1796114560359iur1r"]=1;              // 2026-11-27 PR4-3 測試
+    s["cimx4fvv4huwkr"]=1;                   // 2026-12-01 PR4-1 查驗測試
+    s["ci2"]=1;                              // 2026-12-01 PR4-2 查驗測試
+    return s;
+  })();
+
+  var PM_KEY="inspection-pile-measure-v1";
+  var CI_KEY="inspection-check-input-v1";
+  var LR_KEY="inspection-log-rows-v1";
+  var SUITE_KEY="inspection-suite-data-v1";
+
+  var logEl=document.getElementById("log");
+  function log(msg){
+    var t=new Date().toLocaleTimeString("zh-TW",{hour12:false});
+    logEl.textContent += "\n["+t+"] "+msg;
+    logEl.scrollTop=logEl.scrollHeight;
+  }
+
+  function isTestRow(r){
+    if(!r||typeof r!=="object") return false;
+    if(r.id && TEST_IDS[String(r.id)]) return true;
+    if(String(r.note||"").indexOf("測試資料")>=0) return true;
+    if(r.text && /^(手機A-|電腦B-)/.test(String(r.text))) return true;
+    return false;
+  }
+
+  function readArr(key){
+    try{
+      var raw=localStorage.getItem(key);
+      if(!raw) return null;
+      var v=JSON.parse(raw);
+      if(v&&typeof v==="object"&&v.t==="j") v=v.v;
+      return Array.isArray(v)?v:null;
+    }catch(e){ return null; }
+  }
+
+  function scanLocal(){
+    var out=[];
+    [[PM_KEY,"樁位資料"],[CI_KEY,"查驗紀錄"],[LR_KEY,"舊紀錄表"]].forEach(function(p){
+      var arr=readArr(p[0]);
+      if(!arr){ out.push({key:p[0],name:p[1],total:0,test:0,real:0,missing:true}); return; }
+      var t=arr.filter(isTestRow).length;
+      out.push({key:p[0],name:p[1],total:arr.length,test:t,real:arr.length-t,missing:false});
+    });
+    // suite logs
+    try{
+      var raw=localStorage.getItem(SUITE_KEY);
+      if(raw){
+        var v=JSON.parse(raw); if(v&&v.t==="j") v=v.v;
+        if(v&&Array.isArray(v.logs)){
+          var t2=v.logs.filter(function(l){
+            return !l.location && !l.inspector && (!l.piles||!l.piles.length);
+          }).length;
+          out.push({key:SUITE_KEY+" (logs)",name:"查驗彙總紀錄",total:v.logs.length,test:t2,real:v.logs.length-t2,missing:false});
+        }
+      }
+    }catch(e){}
+    return out;
+  }
+
+  function renderLocal(){
+    var rows=scanLocal();
+    var tb=document.getElementById("tbl");
+    var totalTest=0;
+    tb.innerHTML=rows.map(function(r){
+      totalTest+=r.test;
+      var cls=r.test>0?"b-bad":"b-ok";
+      return "<tr><td>"+r.name+"<div class='mono k'>"+r.key+"</div></td>"+
+        "<td class='num'>"+(r.missing?"—":r.total)+"</td>"+
+        "<td class='num' style='color:"+(r.test>0?"#ef4444":"#22c55e")+";font-weight:700'>"+(r.missing?"—":r.test)+"</td>"+
+        "<td class='num'>"+(r.missing?"—":r.real)+"</td></tr>";
+    }).join("");
+    var b=document.getElementById("stBadge");
+    if(totalTest>0){ b.className="badge b-bad"; b.textContent="有 "+totalTest+" 筆測試資料"; }
+    else { b.className="badge b-ok"; b.textContent="乾淨"; }
+    document.getElementById("btnLocal").disabled = totalTest===0;
+    return totalTest;
+  }
+
+  function clearLocal(){
+    var removed=0;
+    [[PM_KEY,"樁位資料"],[CI_KEY,"查驗紀錄"],[LR_KEY,"舊紀錄表"]].forEach(function(p){
+      var arr=readArr(p[0]);
+      if(!arr) return;
+      var keep=arr.filter(function(r){ return !isTestRow(r); });
+      if(keep.length!==arr.length){
+        removed+=arr.length-keep.length;
+        localStorage.setItem(p[0],JSON.stringify(keep));
+        log(p[1]+"：移除 "+(arr.length-keep.length)+" 筆，剩 "+keep.length+" 筆");
+      }
+    });
+    try{
+      var raw=localStorage.getItem(SUITE_KEY);
+      if(raw){
+        var v=JSON.parse(raw); var wrap=(v&&v.t==="j")?v:null; if(wrap) v=wrap.v;
+        if(v&&Array.isArray(v.logs)){
+          var keep2=v.logs.filter(function(l){
+            return !(!l.location && !l.inspector && (!l.piles||!l.piles.length));
+          });
+          if(keep2.length!==v.logs.length){
+            removed+=v.logs.length-keep2.length;
+            v.logs=keep2;
+            localStorage.setItem(SUITE_KEY, JSON.stringify(wrap?{t:"j",v:v}:v));
+            log("查驗彙總紀錄：移除 "+(v.logs.length-keep2.length)+" 筆空紀錄");
+          }
+        }
+      }
+    }catch(e){ log("查驗彙總紀錄處理失敗："+e.message); }
+    // 清掉同步記帳，避免舊時間戳讓雲端誤判
+    try{ localStorage.removeItem("inspection-supabase-lww"); }catch(e){}
+    log("本機清除完成，共移除 "+removed+" 筆測試資料。");
+    renderLocal();
+    return removed;
+  }
+
+  function api(path,opts){
+    opts=opts||{};
+    var h={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
+    if(opts.headers) for(var k in opts.headers) h[k]=opts.headers[k];
+    return fetch(SB+"/rest/v1/"+path,{method:opts.method||"GET",headers:h,body:opts.body,cache:"no-store"})
+      .then(function(r){ if(!r.ok) return r.text().then(function(t){throw new Error("HTTP "+r.status+" "+t.slice(0,160));}); return r.status===204?null:r.json(); });
+  }
+
+  function scanCloud(){
+    return api(TABLE+"?select=key,value&key=in.("+PM_KEY+","+CI_KEY+","+LR_KEY+")")
+      .then(function(rows){
+        var out=[];
+        (rows||[]).forEach(function(row){
+          var v=row.value; if(v&&v.t==="j") v=v.v;
+          if(!Array.isArray(v)) return;
+          var t=v.filter(isTestRow).length;
+          out.push({key:row.key,total:v.length,test:t});
+        });
+        return out;
+      });
+  }
+
+  function renderCloud(rows){
+    var tb=document.getElementById("tblCloud");
+    var totalTest=0;
+    tb.innerHTML=rows.map(function(r){
+      totalTest+=r.test;
+      return "<tr><td class='mono'>"+r.key+"</td><td class='num'>"+r.total+"</td>"+
+        "<td class='num' style='color:"+(r.test>0?"#ef4444":"#22c55e")+";font-weight:700'>"+r.test+"</td></tr>";
+    }).join("") || "<tr><td colspan='3' class='k'>無資料</td></tr>";
+    var b=document.getElementById("stCloud");
+    if(totalTest>0){ b.className="badge b-bad"; b.textContent="有 "+totalTest+" 筆測試資料"; }
+    else { b.className="badge b-ok"; b.textContent="乾淨"; }
+    document.getElementById("btnCloudFix").disabled = totalTest===0;
+    return totalTest;
+  }
+
+  function clearCloud(){
+    return scanCloud().then(function(rows){
+      var jobs=rows.filter(function(r){ return r.test>0; }).map(function(r){
+        return api(TABLE+"?select=value&key=eq."+r.key).then(function(got){
+          var v=got[0].value; var wrap=(v&&v.t==="j")?v:null; if(wrap) v=wrap.v;
+          var keep=v.filter(function(x){ return !isTestRow(x); });
+          return api(TABLE+"?key=eq."+r.key,{method:"PATCH",body:JSON.stringify({value:wrap?{t:"j",v:keep}:keep})})
+            .then(function(){ log("雲端 "+r.key+"：移除 "+(v.length-keep.length)+" 筆，剩 "+keep.length+" 筆"); });
+        });
+      });
+      return Promise.all(jobs);
+    }).then(function(){ return scanCloud(); }).then(function(rows){ renderCloud(rows); });
+  }
+
+  document.getElementById("btnLocal").addEventListener("click",function(){
+    if(!confirm("確定要清除本機的測試資料嗎？\n只會移除測試筆數，真實資料不會動。")) return;
+    clearLocal();
+  });
+  document.getElementById("btnReload").addEventListener("click",function(){ renderLocal(); log("已重新檢查本機。"); });
+  document.getElementById("btnCloud").addEventListener("click",function(){
+    log("檢查雲端中…");
+    scanCloud().then(function(rows){ renderCloud(rows); log("雲端檢查完成。"); })
+      .catch(function(e){ log("雲端檢查失敗："+e.message); });
+  });
+  document.getElementById("btnCloudFix").addEventListener("click",function(){
+    if(!confirm("確定要清除雲端的測試資料嗎？\n只會移除測試筆數，真實資料不會動。")) return;
+    log("清除雲端中…");
+    clearCloud().then(function(){ log("雲端清除完成。"); })
+      .catch(function(e){ log("雲端清除失敗："+e.message); });
+  });
+
+  renderLocal();
+  log("已載入。本機掃描完成。");
+})();
+</script>
+</body>
+</html>

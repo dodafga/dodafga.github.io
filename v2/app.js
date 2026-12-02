@@ -61,8 +61,52 @@
         var wrap = d.querySelector('.wrap');
         if (wrap) wrap.style.paddingTop = '4px';
       }
+      /* 相片表頁籤的關鍵：原版唯一的「下載」按鈕 #btnForm 位於 blkForm 的 .actions 內。
+         若把 blkForm 整個隱藏，相片表就沒有下載按鈕（原本的 bug）。
+         因此 blkForm 保留可見，但只露出 .actions 裡的下載鈕，其餘欄位與標題全部隱藏。 */
+      if (blockId === 'blkPhoto') {
+        var form = d.getElementById('blkForm');
+        if (form) {
+          form.style.display = '';
+          var head = form.querySelector('.card-h');
+          if (head) head.style.display = 'none';
+          var body = form.querySelector('.card-b');
+          if (body) {
+            Array.prototype.forEach.call(body.children, function (ch) {
+              var isActions = ch.classList && ch.classList.contains('actions');
+              ch.style.display = isActions ? '' : 'none';
+            });
+          }
+          /* 「填入範例」「清除」會改到已隱藏的查驗單欄位，相片表頁籤不需要，隱藏 */
+          ['btnSample', 'btnClear'].forEach(function (id) {
+            var b = d.getElementById(id);
+            if (b) b.style.display = 'none';
+          });
+        }
+      }
       return found;
     } catch (e) { return false; }
+  }
+
+  /* 手機上加入照片後，清單會長在視窗下方（原版頁面很長），使用者看不到任何變化，
+     誤以為「加入照片沒反應」。這裡只做「捲動到清單」的顯示輔助，不動原版程式與資料。 */
+  function watchPhotoList(f) {
+    try {
+      var d = f.contentDocument;
+      if (!d || d.__v2watch) return;
+      d.__v2watch = 1;
+      var plist = d.getElementById('plist');
+      if (!plist) return;
+      var last = plist.children.length;
+      var mo = new MutationObserver(function () {
+        var n = plist.children.length;
+        if (n > last) {
+          last = n;
+          try { plist.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { }
+        } else { last = n; }
+      });
+      mo.observe(plist, { childList: true });
+    } catch (e) { }
   }
 
   function frameFor(name, cfg) {
@@ -75,6 +119,7 @@
     f.addEventListener('load', function () {
       hideOrigHeader(f);
       if (cfg.only) showOnlyBlock(f, cfg.only);
+      if (name === 'phototable') watchPhotoList(f);
     });
     frames[name] = f;
     return f;
@@ -94,6 +139,7 @@
         setTimeout(function () { showOnlyBlock(f, cfg.only); }, 150);
         setTimeout(function () { showOnlyBlock(f, cfg.only); }, 600);
       }
+      if (name === 'phototable') watchPhotoList(f);
     }
   }
 

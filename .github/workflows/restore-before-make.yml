@@ -1,0 +1,1 @@
+$(cat /workspace/.github/workflows/restore-before-make.yml)

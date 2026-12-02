@@ -62,7 +62,7 @@
     <div class="hint">選一個原版頁面載入，驗證功能；所有寫入都進 test- 鍵。</div>
     <div class="hrow">
       <select class="hsel" id="hPage">
-        <option value="../../progress/">/progress/ 主紀錄表 · 材料 · 樁位查詢</option>
+        <option value="../../progress/">/progress/ 主記錄表 · 材料 · 樁位查詢</option>
         <option value="../../drive/">/drive/ 照片歸檔 · 今日查驗 · 樁位資料</option>
         <option value="../../make/">/make/ 表單製作</option>
       </select>
@@ -120,21 +120,37 @@
     box.appendChild(s2);
   }
 
+  /* 硬性防護：shim 沒生效就絕不寫入，避免污染正式鍵 */
+  function guard() {
+    if (!window.__V2_TEST_MODE) {
+      alert('測試隔離 shim 未載入，為避免污染正式資料，已中止。');
+      return false;
+    }
+    return true;
+  }
+
+  /* 一律寫 test- 前綴鍵（即使 shim 失效也不會碰到正式鍵） */
+  function tset(k, v) {
+    /* shim 生效時它自己會加前綴，這裡就不再重複加 */
+    localStorage.setItem(window.__V2_TEST_MODE ? k : ('test-' + k), v);
+  }
+
   function seed() {
+    if (!guard()) return;
     var base = '2026-12-02';
     var piles = ['PR4-1', 'PR4-2', 'PR4-3', 'PR4-4', 'PR9-1'];
     var logs = piles.map(function (p, i) {
       return { id: 't' + i, date: base, inspector: '測試員', supervisor: '測試監造', location: p, pier: p.replace(/-\d+$/, ''), piers: [p.replace(/-\d+$/, '')], piles: [p] };
     });
-    localStorage.setItem('inspection-suite-data-v1', JSON.stringify({
+    tset('inspection-suite-data-v1', JSON.stringify({
       version: 1, piles: [], logs: logs, materials: []
     }));
-    localStorage.setItem('inspection-pile-measure-v1', JSON.stringify(
+    tset('inspection-pile-measure-v1', JSON.stringify(
       piles.slice(0, 3).map(function (p, i) {
         return { id: 'tp' + i, date: base, pile: p, pier: p.replace(/-\d+$/, ''), m: { '深度': '22.' + (i + 1), '鋼筋頂EL': '-11.' + i }, note: '測試資料' };
       })
     ));
-    localStorage.setItem('inspection-check-input-v1', JSON.stringify(
+    tset('inspection-check-input-v1', JSON.stringify(
       piles.map(function (p, i) { return { id: 'tc' + i, date: base, pile: p, pier: p.replace(/-\d+$/, '') }; })
     ));
     stat();

@@ -6,10 +6,10 @@
  *      因此版面、欄位、按鈕位置、用語、儲存行為、產出格式都與原版完全相同。
  *   2. 同源 iframe 與外殼共用同一份 localStorage，資料完全一致，
  *      不會產生第二份資料、不做任何遷移、不清理任何既有資料。
- *   3. 同一個原版頁面只載入一次（例如 /progress/ 由「主紀錄表」與「資料表」共用），
- *      避免同一頁跑兩份程式造成重複同步。
- *   4. 「查驗單」「相片表」都來自原版 /make/ 同一頁，只是各自只顯示對應區塊，
- *      內容與原版完全一致，沒有另外做一套。
+ *   3. 「查驗單」「相片表」都來自原版 /make/ 同一頁，各自用獨立 iframe，
+ *      只顯示對應區塊（blkForm / blkPhoto），內容與原版完全一致。
+ *      用獨立 iframe 而非共用，是為了避免切換頁籤時 iframe 被搬移重載、
+ *      導致區塊過濾失效。
  */
 (function (global) {
   'use strict';
@@ -25,7 +25,7 @@
     data:       { src: '../progress/', label: '資料表' }
   };
 
-  /* 以 src 為鍵共用同一個 iframe：同一個原版頁面只載入一次 */
+  /* 以「頁籤名稱」為鍵：每個頁籤各自一個 iframe，互不干擾 */
   var frames = {};
 
   /* 原版頁面自帶 <header>（品牌列＋導覽）。v2 外殼已有自己的頁籤，
@@ -47,9 +47,9 @@
   function showOnlyBlock(f, blockId) {
     try {
       var d = f.contentDocument;
-      if (!d) return;
+      if (!d) return false;
       var blocks = d.querySelectorAll('.blocks > section.card');
-      if (!blocks.length) return;
+      if (!blocks.length) return false;
       var found = false;
       for (var i = 0; i < blocks.length; i++) {
         var el = blocks[i];
@@ -61,18 +61,22 @@
         var wrap = d.querySelector('.wrap');
         if (wrap) wrap.style.paddingTop = '4px';
       }
-    } catch (e) { }
+      return found;
+    } catch (e) { return false; }
   }
 
-  function frameFor(src, label) {
-    if (frames[src]) return frames[src];
+  function frameFor(name, cfg) {
+    if (frames[name]) return frames[name];
     var f = document.createElement('iframe');
     f.className = 'origframe';
-    f.setAttribute('title', label);
+    f.setAttribute('title', cfg.label);
     f.setAttribute('loading', 'eager');
-    f.src = src;
-    f.addEventListener('load', function () { hideOrigHeader(f); });
-    frames[src] = f;
+    f.src = cfg.src;
+    f.addEventListener('load', function () {
+      hideOrigHeader(f);
+      if (cfg.only) showOnlyBlock(f, cfg.only);
+    });
+    frames[name] = f;
     return f;
   }
 
@@ -80,17 +84,16 @@
     var pane = $('#pane-' + name);
     var cfg = PANES[name];
     if (!pane || !cfg) return;
-    var f = frameFor(cfg.src, cfg.label);
+    var f = frameFor(name, cfg);
     if (f.parentNode !== pane) pane.appendChild(f);
     var open = $('#openRaw');
     if (open) open.href = cfg.src;
-    /* 等 iframe 就緒後套用區塊過濾 */
     if (cfg.only) {
-      var apply = function () { showOnlyBlock(f, cfg.only); };
-      apply();
-      try { f.contentWindow.addEventListener('load', apply); } catch (e) { }
-      setTimeout(apply, 120);
-      setTimeout(apply, 500);
+      /* 若 iframe 已載入完成，立即套用；否則等 load 事件 */
+      if (!showOnlyBlock(f, cfg.only)) {
+        setTimeout(function () { showOnlyBlock(f, cfg.only); }, 150);
+        setTimeout(function () { showOnlyBlock(f, cfg.only); }, 600);
+      }
     }
   }
 

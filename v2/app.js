@@ -109,6 +109,25 @@
     } catch (e) { }
   }
 
+  /* 相片表頁籤：把 v2/photo-only.js 注入 iframe，讓原版那顆下載鈕
+     改成「只產出相片表」。注入的只是攔截器，原版 make.js 完全不動。 */
+  function injectPhotoOnly(f) {
+    try {
+      var d = f.contentDocument;
+      if (!d || d.__v2poInjected) return;
+      d.__v2poInjected = 1;
+      var s = d.createElement('script');
+      s.src = '../v2/photo-only.js?v=20261202f';
+      s.onload = function () {
+        try {
+          var w = f.contentWindow;
+          if (w && w.V2PhotoOnly) w.V2PhotoOnly.install(w);
+        } catch (e) { }
+      };
+      d.body.appendChild(s);
+    } catch (e) { }
+  }
+
   function frameFor(name, cfg) {
     if (frames[name]) return frames[name];
     var f = document.createElement('iframe');
@@ -119,7 +138,7 @@
     f.addEventListener('load', function () {
       hideOrigHeader(f);
       if (cfg.only) showOnlyBlock(f, cfg.only);
-      if (name === 'phototable') watchPhotoList(f);
+      if (name === 'phototable') { watchPhotoList(f); injectPhotoOnly(f); }
     });
     frames[name] = f;
     return f;
@@ -139,7 +158,7 @@
         setTimeout(function () { showOnlyBlock(f, cfg.only); }, 150);
         setTimeout(function () { showOnlyBlock(f, cfg.only); }, 600);
       }
-      if (name === 'phototable') watchPhotoList(f);
+      if (name === 'phototable') { watchPhotoList(f); injectPhotoOnly(f); }
     }
   }
 

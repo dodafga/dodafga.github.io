@@ -173,3 +173,55 @@ input:disabled,select:disabled{background:#f4f2ef;color:var(--muted)}
 }
 
 .nowrap{white-space:nowrap}
+
+/* ================= 以查驗紀錄表為主體（20261203b） ================= */
+.card-h-main{min-width:0;flex:1 1 auto}
+.sheet-title{
+  width:100%;font-size:17px;font-weight:800;font-family:inherit;color:var(--ink);
+  border:1px solid transparent;background:transparent;border-radius:7px;padding:4px 7px;margin:-4px -7px 2px;
+}
+.sheet-title:hover{border-color:var(--line);background:#fff}
+.sheet-title:focus{outline:none;border-color:var(--steel);background:#fff;box-shadow:0 0 0 3px rgba(122,132,141,.12)}
+.sheet-title[readonly]{cursor:default}
+.sheet-title[readonly]:hover{border-color:transparent;background:transparent}
+
+.navchip.on{background:var(--steel-d);border-color:var(--steel-d);color:#fff}
+.navchip.add{background:#fff;border-style:dashed;color:var(--steel-d)}
+.navchip.add:hover{background:#f2f0ed}
+
+.badge.sm{font-size:11px;padding:3px 9px}
+
+.hdr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-bottom:10px}
+.hdr-row{display:flex;gap:6px;align-items:center}
+.hdr-label{flex:0 0 38%;min-width:0;font-size:12.5px;font-weight:700;background:#f4f2ef;border-color:#e6e2dd}
+.hdr-value{flex:1 1 auto;min-width:0}
+.hdr-label[readonly]{background:#f4f2ef;color:var(--ink2)}
+
+.xbtn{
+  appearance:none;border:0;background:#f0eeeb;color:var(--muted);cursor:pointer;
+  width:24px;height:24px;flex:0 0 24px;border-radius:50%;font-size:14px;line-height:1;padding:0;
+}
+.xbtn:hover{background:#e5cfcd;color:var(--bad)}
+
+.cell-input{padding:6px 9px;font-size:13px;border-radius:6px}
+.tbl-empty{text-align:center;color:var(--muted);padding:20px 10px;font-size:12.5px}
+
+.empty-card{text-align:center;padding:44px 20px}
+.empty-ico{font-size:44px;line-height:1;margin-bottom:12px}
+.empty-card h2{margin:0 0 8px;font-size:18px;font-weight:800}
+.empty-card .muted{color:var(--muted);font-size:13px;line-height:1.7;max-width:420px;margin:0 auto 18px}
+
+.btnrow .spacer{flex:1 1 auto}
+
+@media (max-width:520px){
+  .hdr-grid{grid-template-columns:1fr}
+  .hdr-label{flex:0 0 34%}
+  .sheet-title{font-size:15.5px}
+}
+
+@media print{
+  .top,.foot,.btnrow,.opt-add,.xbtn,.navchip{display:none!important}
+  .card{box-shadow:none;border:0}
+  .wrap{padding:0;max-width:none}
+  .subcard{break-inside:avoid}
+}

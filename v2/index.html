@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="查驗助手">
 <title>查驗助手 v2</title>
-<link rel="stylesheet" href="app.css?v=20261202f">
+<link rel="stylesheet" href="app.css?v=20261203a">
 </head>
 <body>
 
@@ -16,28 +16,131 @@
     <div class="brand-badge">驗</div>
     <div class="brand-txt">
       <h1>查驗助手</h1>
-      <div class="sub" id="sub">與原版同一份程式 · 同一份資料</div>
+      <div class="sub">三個紀錄區塊 · 資料存在本機瀏覽器</div>
     </div>
     <div class="top-spacer"></div>
-    <a class="openlink" id="openRaw" href="../progress/" target="_blank" rel="noopener">↗ 開原頁</a>
+    <a class="openlink" href="../" target="_blank" rel="noopener">↗ 原版</a>
   </div>
-  <nav class="tabs" role="tablist">
-    <button class="tab" role="tab" data-tab="records" aria-selected="true"><span class="ic">📋</span>主紀錄表</button>
-    <button class="tab" role="tab" data-tab="photo" aria-selected="false"><span class="ic">📷</span>照片歸檔</button>
-    <button class="tab" role="tab" data-tab="form" aria-selected="false"><span class="ic">📄</span>查驗單</button>
-    <button class="tab" role="tab" data-tab="phototable" aria-selected="false"><span class="ic">🖼</span>相片表</button>
-    <button class="tab" role="tab" data-tab="data" aria-selected="false"><span class="ic">📊</span>資料表</button>
+  <nav class="chips-nav">
+    <a class="navchip" href="#sec-inspect">📋 查驗紀錄</a>
+    <a class="navchip" href="#sec-data">📊 查驗資料紀錄</a>
+    <a class="navchip" href="#sec-mat">🧱 材料管控表</a>
   </nav>
 </header>
 
-<main class="stage">
-  <div class="pane" id="pane-records" data-src="../progress/" data-open="../progress/" hidden></div>
-  <div class="pane" id="pane-photo" data-src="../drive/" data-open="../drive/" hidden></div>
-  <div class="pane" id="pane-form" data-src="../make/" data-open="../make/" data-only="blkForm" hidden></div>
-  <div class="pane" id="pane-phototable" data-src="../make/" data-open="../make/" data-only="blkPhoto" hidden></div>
-  <div class="pane" id="pane-data" data-src="../progress/" data-open="../progress/" hidden></div>
+<main class="wrap">
+
+  <!-- ============ 1. 查驗紀錄 ============ -->
+  <section class="card" id="sec-inspect">
+    <div class="card-h">
+      <div>
+        <h2>📋 查驗紀錄</h2>
+        <div class="hint">日期、查驗人員、監造人員、編號。先設定下拉選單內容，固定後即可開始使用。</div>
+      </div>
+      <div class="badge" id="inspCount">0 筆</div>
+    </div>
+
+    <div class="card-b">
+      <div class="subcard">
+        <div class="subcard-h">
+          <div class="subcard-t">下拉選單設定</div>
+          <div class="opt-state" id="optState">設定中：可自由增減選項</div>
+          <div class="spacer"></div>
+          <button type="button" class="btn primary sm" id="optLock">🔒 固定選單</button>
+        </div>
+        <div class="opt-grid" id="optBox"></div>
+      </div>
+
+      <div class="form-grid" id="inspForm"></div>
+      <div class="btnrow">
+        <button type="button" class="btn primary" id="inspAdd">＋ 新增查驗紀錄</button>
+      </div>
+
+      <div class="tbl-scroll">
+        <table class="tbl" id="inspTbl">
+          <thead>
+            <tr>
+              <th style="width:52px" class="c">#</th>
+              <th style="width:120px">日期</th>
+              <th style="width:120px">查驗人員</th>
+              <th style="width:120px">監造人員</th>
+              <th>編號</th>
+              <th style="width:64px" class="c">操作</th>
+            </tr>
+          </thead>
+          <tbody id="inspBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. 查驗資料紀錄 ============ -->
+  <section class="card" id="sec-data">
+    <div class="card-h">
+      <div>
+        <h2>📊 查驗資料紀錄</h2>
+        <div class="hint">先新增項目（欄位名稱與單位），再逐筆填入數據。</div>
+      </div>
+      <div class="badge" id="dataCount">0 筆</div>
+    </div>
+
+    <div class="card-b">
+      <div class="subcard">
+        <div class="subcard-h">
+          <div class="subcard-t">項目設定</div>
+          <div class="spacer"></div>
+        </div>
+        <div class="opt-add" style="margin-bottom:10px">
+          <input type="text" id="fldName" placeholder="項目名稱，例：混凝土強度">
+          <input type="text" id="fldUnit" placeholder="單位，例：kgf/cm²" style="max-width:150px">
+          <button type="button" class="btn sm" id="fldAdd">＋ 新增項目</button>
+        </div>
+        <div class="chips" id="fldChips"></div>
+      </div>
+
+      <div class="form-grid" id="dataForm"></div>
+      <div class="btnrow">
+        <button type="button" class="btn primary" id="dataAdd">＋ 新增資料</button>
+      </div>
+
+      <div class="tbl-scroll">
+        <table class="tbl" id="dataTbl">
+          <thead id="dataHead"></thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. 材料管控表 ============ -->
+  <section class="card" id="sec-mat">
+    <div class="card-h">
+      <div>
+        <h2>🧱 材料管控表</h2>
+        <div class="hint">每一項材料各自一個統計表，自動合計數量。</div>
+      </div>
+      <div class="badge" id="matCount">0 項</div>
+    </div>
+
+    <div class="card-b">
+      <div class="opt-add" style="margin-bottom:14px">
+        <input type="text" id="matName" placeholder="材料名稱，例：水泥">
+        <input type="text" id="matUnit" placeholder="單位，例：包" style="max-width:130px">
+        <button type="button" class="btn sm" id="matAdd">＋ 新增材料</button>
+      </div>
+      <div id="matList"></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <button type="button" class="btn ghost sm" id="expBtn">⬇ 匯出備份 JSON</button>
+    <button type="button" class="btn ghost sm" id="impBtn">⬆ 匯入備份</button>
+    <input type="file" id="impFile" accept="application/json,.json" hidden>
+    <span class="muted-sm" id="footNote">資料只存在這台裝置的瀏覽器，不會上傳。</span>
+  </div>
+
 </main>
 
-<script src="app.js?v=20261202f"></script>
+<script src="app.js?v=20261203a"></script>
 </body>
 </html>

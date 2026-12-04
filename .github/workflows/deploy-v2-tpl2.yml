@@ -1,0 +1,34 @@
+name: deploy-v2-tpl2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/deploy-v2-tpl2.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch tplgen
+        run: |
+          set -e
+          U="https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/v2b64/tplgen.js.b64?tk=c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL3YyYjY0OjE3OTYzNjc4MTU.ZDVhYjRkNDFlOTM1YzAyMmRmZGY1NTRiZTg0NTZjNTk"
+          curl -fsSL "$U" -o /tmp/t.b64
+          base64 -d /tmp/t.b64 > v2/tplgen.js
+          wc -c v2/tplgen.js
+          node -e "new Function(require('fs').readFileSync('v2/tplgen.js','utf8'));console.log('tplgen OK')"
+          grep -c PAGEBREAK v2/tplgen.js
+      - name: Commit
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@example.com"
+          git add v2/tplgen.js
+          git commit -m "fix(v2): 相片表每組之間加分頁，與範本一致" || echo "nothing"
+          git push
+      - name: Self-clean
+        run: |
+          git rm -f .github/workflows/deploy-v2-tpl2.yml
+          git commit -m "chore: 移除一次性 workflow"
+          git push

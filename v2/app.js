@@ -1,2 +1,1205 @@
-(function(){"use strict";var KEY="v2-sheets-v1";function $(id){return document.getElementById(id)}function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}function todayISO(){var d=new Date;return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}function numOf(s){var n=parseFloat(String(s==null?"":s).replace(/[,\s]/g,""));return isFinite(n)?n:NaN}function fmtNum(n){return isFinite(n)?String(Math.round(n*1e3)/1e3):"0"}var toastEl=null,toastT=null;function toast(msg,kind){toastEl||(toastEl=document.createElement("div"),toastEl.id="toast",document.body.appendChild(toastEl)),toastEl.textContent=msg,toastEl.className="on"+(kind?" "+kind:""),clearTimeout(toastT),toastT=setTimeout(function(){toastEl.className=""},2400)}function parseTmpl(tmpl){var s=String(tmpl==null?"":tmpl);s||(s="{}");for(var out=[],re=/\{([^{}]*)\}/g,last=0,i=0,m;m=re.exec(s);)m.index>last&&out.push({t:"text",v:s.slice(last,m.index)}),out.push({t:"slot",unit:m[1],key:String.fromCharCode(97+i)}),i++,last=re.lastIndex;return last<s.length&&out.push({t:"text",v:s.slice(last)}),i?out:[{t:"text",v:s}]}function colVals(sh,col){var v=sh.dataVals[col.id];return(!v||typeof v!="object"||Array.isArray(v))&&(v={},sh.dataVals[col.id]=v),v}function firstSlotNum(sh,col){for(var v=colVals(sh,col),toks=parseTmpl(col.tmpl),i=0;i<toks.length;i++)if(toks[i].t==="slot")return numOf(v[toks[i].key]);return NaN}function rowCalc(sh,col){var f=String(col.calc==null?"":col.calc).replace(/^\s*=/,"").trim();if(!f)return null;if(!/^[0-9a-z+\-*/().\s]+$/.test(f))return{err:"格式不正確"};var vals=colVals(sh,col),ok=!0,expr=f.replace(/([a-z])(\d*)/g,function(m0,ch,num){if(ch==="r"&&num){var c2=sh.dataCols[parseInt(num,10)-1];if(!c2)return ok=!1,"0";var n2=firstSlotNum(sh,c2);return isFinite(n2)?"("+n2+")":(ok=!1,"0")}if(num)return ok=!1,"0";var n=numOf(vals[ch]);return isFinite(n)?"("+n+")":(ok=!1,"0")});if(!ok)return{na:1};try{var r=Function('"use strict";return ('+expr+")")();return typeof r!="number"||!isFinite(r)?{err:"無法計算"}:{v:Math.round(r*1e3)/1e3}}catch(e){return{err:"無法計算"}}}function blankDB(){return{v:4,activeId:null,sheets:[],people:{insp:[],sup:[]},peopleLocked:!1,zones:[],zonesLocked:!1}}function load(){try{var raw=localStorage.getItem(KEY);if(!raw)return blankDB();var db2=JSON.parse(raw);return!db2||!Array.isArray(db2.sheets)?blankDB():((!db2.people||typeof db2.people!="object")&&(db2.people={insp:[],sup:[]}),Array.isArray(db2.people.insp)||(db2.people.insp=[]),Array.isArray(db2.people.sup)||(db2.people.sup=[]),typeof db2.peopleLocked!="boolean"&&(db2.peopleLocked=!1),Array.isArray(db2.zones)||(db2.zones=[]),typeof db2.zonesLocked!="boolean"&&(db2.zonesLocked=!1),db2.sheets.forEach(normSheet),db2)}catch(e){return blankDB()}}function normSheet(s){if(s.id||(s.id=uid()),typeof s.title!="string"&&(s.title="未命名查驗紀錄表"),typeof s.locked!="boolean"&&(s.locked=!1),Array.isArray(s.dataCols)||(s.dataCols=[]),Array.isArray(s.mats)||(s.mats=[]),(!s.dataVals||typeof s.dataVals!="object")&&(s.dataVals={}),(!s.project||typeof s.project!="object")&&(s.project={name:"",item:""},Array.isArray(s.header)&&s.header.forEach(function(r){var lab=String(r.label||"");lab.indexOf("工程")>=0&&!s.project.name?s.project.name=String(r.value||""):lab.indexOf("工項")>=0&&!s.project.item&&(s.project.item=String(r.value||""))})),typeof s.project.name!="string"&&(s.project.name=""),typeof s.project.item!="string"&&(s.project.item=""),!Array.isArray(s.records)){s.records=[];var rec={id:uid(),date:"",insp:"",sup:"",no:""},has=!1;Array.isArray(s.header)&&s.header.forEach(function(r){var lab=String(r.label||""),val=String(r.value||"");lab.indexOf("日期")>=0?(rec.date=val,has=has||!!val):lab.indexOf("查驗人員")>=0?(rec.insp=val,has=has||!!val):lab.indexOf("監造人員")>=0?(rec.sup=val,has=has||!!val):lab.indexOf("編號")>=0&&(rec.no=val,has=has||!!val)}),has&&s.records.push(rec)}if(s.records.forEach(function(r){r.id||(r.id=uid()),["date","insp","sup","no"].forEach(function(k){typeof r[k]!="string"&&(r[k]=r[k]==null?"":String(r[k]))})}),delete s.header,s.dataCols.forEach(function(c){c.id||(c.id=uid()),typeof c.name!="string"&&(c.name=""),typeof c.std!="string"&&(c.std=c.std==null?"":String(c.std)),c.name.trim()&&(c.std.trim()?c.std.indexOf(c.name)<0&&(c.std=c.name+"　"+c.std):c.std=c.name),typeof c.tmpl!="string"&&(c.tmpl="{}"),String(c.tmpl).length||(c.tmpl="{}"),typeof c.calc!="string"&&(c.calc="");var v=s.dataVals[c.id];typeof v=="string"?s.dataVals[c.id]=v.trim()?{a:v}:{}:(!v||typeof v!="object"||Array.isArray(v))&&(s.dataVals[c.id]={})}),!s.mats.length&&Array.isArray(s.matCols)&&s.matCols.length){var oldVals=s.matVals&&typeof s.matVals=="object"?s.matVals:{};s.matCols.forEach(function(m){var arr=oldVals[m.id],entries=[];typeof arr=="string"?arr.trim()&&entries.push({id:uid(),v:arr}):Array.isArray(arr)&&arr.forEach(function(e){e&&typeof e=="object"&&String(e.v||"").trim()&&entries.push({id:uid(),v:String(e.v)})}),s.mats.push({id:uid(),name:String(m.name||""),unit:String(m.unit||""),zone:"",entries})})}return delete s.matCols,delete s.matVals,s.mats.forEach(function(m){m.id||(m.id=uid()),typeof m.name!="string"&&(m.name=""),typeof m.unit!="string"&&(m.unit=""),typeof m.zone!="string"&&(m.zone=""),Array.isArray(m.entries)||(m.entries=[]),m.entries.forEach(function(e){!e||typeof e!="object"||(e.id||(e.id=uid()),typeof e.v!="string"&&(e.v=String(e.v==null?"":e.v)))})}),s}function save(){try{return localStorage.setItem(KEY,JSON.stringify(db)),!0}catch(e){return toast("儲存失敗：瀏覽器空間可能已滿","bad"),!1}}function matEntries(m){return Array.isArray(m.entries)||(m.entries=[]),m.entries}function matTotal(m){return matEntries(m).reduce(function(a,e){var n=numOf(e.v);return a+(isFinite(n)?n:0)},0)}function updateMatTotals(sh){sh.mats.forEach(function(m){var el=document.querySelector('[data-tot="'+m.id+'"]');el&&(el.textContent=fmtNum(matTotal(m)))});var sum=document.getElementById("matSum");sum&&(sum.innerHTML=matSumHTML(sh))}function matSumHTML(sh){if(!sh.mats.length)return"";var groups={},order=[];return sh.mats.forEach(function(m){var u=(m.unit||"").trim()||"（未填單位）";groups[u]||(groups[u]=0,order.push(u)),groups[u]+=matTotal(m)}),"本表材料總合計："+order.map(function(u){return"<b>"+esc(u)+" "+fmtNum(groups[u])+"</b>"}).join("　·　")}var db=load();function activeSheet(){if(!db.sheets.length)return null;var s=db.sheets.filter(function(x){return x.id===db.activeId})[0];return s||(s=db.sheets[0],db.activeId=s.id),s}function renderNav(){var nav=$("sheetNav"),h="";db.sheets.forEach(function(s){var nm=s.project&&s.project.item?s.project.item:s.title||"未命名";h+='<a class="navchip'+(s.id===db.activeId?" on":"")+'" href="#sheet-'+esc(s.id)+'" data-act="nav" data-id="'+esc(s.id)+'">'+(s.locked?"🔒 ":"📋 ")+esc(nm)+"</a>"}),h+='<button type="button" class="navchip add" data-act="sheet-new">＋ 新表</button>',nav.innerHTML=h}function render(){renderNav();var main=$("main"),sh=activeSheet();if(!sh){main.innerHTML='<section class="card empty-card"><div class="empty-ico">📋</div><h2>還沒有查驗紀錄表</h2><p class="muted">每一張查驗紀錄表代表一個工項，各自擁有自己的表頭、查驗資料表與材料管控表。</p><button type="button" class="btn primary" data-act="sheet-new">＋ 建立第一張查驗紀錄表</button></section>';return}main.innerHTML=renderSheet(sh)}function renderActual(sh,col){var toks=parseTmpl(col.tmpl),vals=colVals(sh,col),h='<span class="tm-wrap">';toks.forEach(function(k){k.t==="text"?h+='<span class="tm-text">'+esc(k.v)+"</span>":h+='<span class="tm-slot"><input class="cell-input slot-in" data-act="slot" data-id="'+esc(col.id)+'" data-slot="'+esc(k.key)+'" value="'+esc(vals[k.key]||"")+'" placeholder="　" inputmode="'+(k.unit?"decimal":"text")+'" title="空格 '+esc(k.key)+'">'+(k.unit?'<span class="tm-unit">'+esc(k.unit)+"</span>":"")+"</span>"});var r=rowCalc(sh,col);return r&&(r.v!==void 0?h+='<span class="calc-out" data-calc="'+esc(col.id)+'">＝<b>'+fmtNum(r.v)+"</b></span>":r.na?h+='<span class="calc-out na" data-calc="'+esc(col.id)+'">＝<b>—</b></span>':h+='<span class="calc-out bad" data-calc="'+esc(col.id)+'">＝<b>'+esc(r.err)+"</b></span>"),h+="</span>",h}function tmplPreview(tmpl){var toks=parseTmpl(tmpl),h="";return toks.forEach(function(k){k.t==="text"?h+=esc(k.v):h+='<span class="pv-slot"></span>'+(k.unit?'<span class="pv-unit">'+esc(k.unit)+"</span>":"")}),h}function personSelect(act,cur,list,ph){var opts='<option value="">'+esc(ph)+"</option>",found=!1;return list.forEach(function(n){n===cur&&(found=!0),opts+='<option value="'+esc(n)+'"'+(n===cur?" selected":"")+">"+esc(n)+"</option>"}),cur&&!found&&(opts+='<option value="'+esc(cur)+'" selected>'+esc(cur)+"（不在名單）</option>"),'<select class="cell-input sel" data-act="'+act+'">'+opts+"</select>"}function renderSheet(sh){var locked=!!sh.locked,h="";return h+='<section class="card" id="sheet-'+esc(sh.id)+'">',h+='<div class="card-h">',h+='<div class="card-h-main">',h+='<input class="sheet-title" data-act="sheet-title" value="'+esc(sh.title)+'"'+(locked?" readonly":"")+' placeholder="查驗紀錄表名稱（例：預壘樁 PR4）">',h+='<div class="hint">'+(locked?"已固定：表頭與欄位不可再改，只能填「實際量測值」、逐筆查驗紀錄與材料數量。":"設定中：可自由增減表頭與欄位，設定完成後按「🔒 固定」即可開始填寫。")+"</div>",h+="</div>",h+='<div class="badge">'+sh.dataCols.length+" 項查驗 · "+sh.mats.length+" 張材料表</div>",h+="</div>",h+='<div class="card-b">',h+='<div class="subcard">',h+='<div class="subcard-h">',h+='<div class="subcard-t">表頭</div>',h+='<div class="opt-state'+(locked?" locked":"")+'">'+(locked?"已固定":"設定中")+"</div>",h+='<div class="spacer"></div>',h+='<button type="button" class="btn '+(locked?"ghost":"primary")+' sm" data-act="lock">'+(locked?"🔓 解除固定":"🔒 固定")+"</button>",h+="</div>",h+='<div class="hdr-layer">',h+='<div class="layer-tag">第一層 · 固定<span class="layer-sub">設定一次，固定後不再改</span></div>',h+='<div class="proj-row">',h+='<label class="proj-fld"><span>工程名稱</span><input class="cell-input" data-act="proj-name" value="'+esc(sh.project.name)+'"'+(locked?" readonly":"")+' placeholder="例：布袋商港聯外道路新闢工程"></label>',h+='<label class="proj-fld"><span>工項</span><input class="cell-input" data-act="proj-item" value="'+esc(sh.project.item)+'"'+(locked?" readonly":"")+' placeholder="例：預壘樁"></label>',h+="</div>",h+="</div>",h+='<div class="hdr-layer">',h+='<div class="layer-tag">第二層 · 逐筆<span class="layer-sub">每筆查驗紀錄各自填</span></div>',h+='<div class="tbl-scroll"><table class="tbl rec-tbl">',h+='<thead><tr><th class="c" style="width:46px">#</th><th style="width:150px">日期</th><th>查驗人員</th><th>監造人員</th><th style="width:130px">編號</th>'+(locked?"":'<th class="c" style="width:56px">操作</th>')+"</tr></thead><tbody>",sh.records.length||(h+='<tr><td colspan="'+(locked?5:6)+'" class="tbl-empty">尚無查驗紀錄'+(locked?"":"，請於下方按「＋ 新增一筆查驗紀錄」")+"。</td></tr>"),sh.records.forEach(function(r,i){h+="<tr>",h+='<td class="c">'+(i+1)+"</td>",h+='<td><input class="cell-input" type="date" data-act="rec-date" data-id="'+esc(r.id)+'" value="'+esc(r.date)+'"></td>',h+="<td>"+(db.peopleLocked?personSelect("rec-insp",r.insp,db.people.insp,"— 選擇查驗人員 —"):'<input class="cell-input" data-act="rec-insp" data-id="'+esc(r.id)+'" value="'+esc(r.insp)+'" placeholder="查驗人員">')+"</td>",h+="<td>"+(db.peopleLocked?personSelect("rec-sup",r.sup,db.people.sup,"— 選擇監造人員 —"):'<input class="cell-input" data-act="rec-sup" data-id="'+esc(r.id)+'" value="'+esc(r.sup)+'" placeholder="監造人員">')+"</td>",h+='<td><input class="cell-input" data-act="rec-no" data-id="'+esc(r.id)+'" value="'+esc(r.no)+'" placeholder="編號"></td>',locked||(h+='<td class="c"><button type="button" class="xbtn" data-act="rec-del" data-id="'+esc(r.id)+'" title="移除">×</button></td>'),h+="</tr>"}),h+="</tbody></table></div>",locked||(h+='<div class="opt-add"><button type="button" class="btn sm" data-act="rec-add">＋ 新增一筆查驗紀錄</button></div>'),h+="</div>",h+='<div class="hdr-layer people-layer">',h+='<div class="layer-tag">人員名單<span class="layer-sub">'+(db.peopleLocked?"已固定，只能從選單挑":"先輸入名單，固定後變成下拉選單")+"</span></div>",h+='<div class="people-grid">',h+='<div class="people-col">',h+='<div class="people-h">查驗人員 <span class="cnt">'+db.people.insp.length+"</span></div>",h+='<div class="chips">',db.people.insp.length||(h+='<span class="muted-sm">尚無名單</span>'),db.people.insp.forEach(function(n,i){h+='<span class="chip">'+esc(n)+(db.peopleLocked?"":'<button type="button" class="chip-x" data-act="ppl-del" data-kind="insp" data-idx="'+i+'">×</button>')+"</span>"}),h+="</div>",db.peopleLocked||(h+='<div class="opt-add tight"><input type="text" id="pplInsp" placeholder="輸入查驗人員姓名"><button type="button" class="btn sm" data-act="ppl-add" data-kind="insp">＋ 加入</button></div>'),h+="</div>",h+='<div class="people-col">',h+='<div class="people-h">監造人員 <span class="cnt">'+db.people.sup.length+"</span></div>",h+='<div class="chips">',db.people.sup.length||(h+='<span class="muted-sm">尚無名單</span>'),db.people.sup.forEach(function(n,i){h+='<span class="chip">'+esc(n)+(db.peopleLocked?"":'<button type="button" class="chip-x" data-act="ppl-del" data-kind="sup" data-idx="'+i+'">×</button>')+"</span>"}),h+="</div>",db.peopleLocked||(h+='<div class="opt-add tight"><input type="text" id="pplSup" placeholder="輸入監造人員姓名"><button type="button" class="btn sm" data-act="ppl-add" data-kind="sup">＋ 加入</button></div>'),h+="</div>",h+="</div>",h+='<div class="opt-add"><button type="button" class="btn '+(db.peopleLocked?"ghost":"primary")+' sm" data-act="ppl-lock">'+(db.peopleLocked?"🔓 解除固定人員名單":"🔒 固定人員名單（變成下拉選單）")+"</button></div>",h+="</div>",h+="</div>",h+='<div class="subcard">',h+='<div class="subcard-h">',h+='<div class="subcard-t">查驗資料表</div>',h+='<div class="spacer"></div>',h+='<div class="badge sm">'+sh.dataCols.length+" 項</div>",h+="</div>",locked||(h+='<div class="opt-add">',h+='<input type="text" id="colStd" placeholder="設計／標準值，例：上D19◎12cm">',h+='<input type="text" id="colTmpl" placeholder="實際量測值範本，例：上D19；{cm}／{支}">',h+='<input type="text" id="colCalc" placeholder="計算式（選填）例：=r8-r3+0.1" style="max-width:220px">',h+='<button type="button" class="btn sm" data-act="col-add">＋ 新增項目</button>',h+='<button type="button" class="btn ghost sm" data-act="tmpl-pile">📥 套用預壘樁範本</button>',h+="</div>",h+='<div class="tmpl-help"><b>範本語法</b>：<code>{cm}</code> 產生一個空格並顯示單位 cm；<code>{}</code> 只產生空格不帶單位；其餘文字照原樣顯示。　例：<code>上D19；{cm}／{支}</code> → 上D19；<u>＿</u>cm／<u>＿</u>支。<br><b>計算式</b>：<code>a</code>～<code>c</code> 代表本列第 1～3 個空格，<code>r8</code> 代表第 8 列第 1 個空格，例：<code>=r8-r3+0.1</code>。</div>'),h+='<div class="tbl-scroll"><table class="tbl tmpl-tbl">',h+='<thead><tr><th class="c" style="width:46px">#</th><th style="width:33%">設計／標準值</th><th>實際量測值</th>'+(locked?"":'<th class="c" style="width:56px">操作</th>')+"</tr></thead><tbody>",sh.dataCols.length||(h+='<tr><td colspan="'+(locked?3:4)+'" class="tbl-empty">尚無查驗項目'+(locked?"":"，請於上方新增，或按「📥 套用預壘樁範本」")+"。</td></tr>"),sh.dataCols.forEach(function(c,i){h+="<tr>",h+='<td class="c">'+(i+1)+"</td>",locked?h+='<td class="std-cell">'+(esc(c.std)||'<span class="muted-sm">—</span>')+"</td>":h+='<td><input class="cell-input w100" data-act="col-std" data-id="'+esc(c.id)+'" value="'+esc(c.std)+'" placeholder="設計／標準值"></td>',locked?h+='<td class="act-cell">'+renderActual(sh,c)+"</td>":h+='<td class="act-cell"><input class="cell-input w100" data-act="col-tmpl" data-id="'+esc(c.id)+'" value="'+esc(c.tmpl)+'" placeholder="例：上D19；{cm}／{支}"><div class="tmpl-prev" data-prev="'+esc(c.id)+'">'+tmplPreview(c.tmpl)+'</div><input class="cell-input w100 calc-in" data-act="col-calc" data-id="'+esc(c.id)+'" value="'+esc(c.calc)+'" placeholder="計算式（選填）例：=a-b+0.1"></td>',locked||(h+='<td class="c"><button type="button" class="xbtn" data-act="col-del" data-id="'+esc(c.id)+'" title="移除">×</button></td>'),h+="</tr>"}),h+="</tbody></table></div>",h+="</div>",h+='<div class="subcard">',h+='<div class="subcard-h">',h+='<div class="subcard-t">材料管控表</div>',h+='<div class="spacer"></div>',h+='<div class="badge sm">'+sh.mats.length+" 張</div>",h+="</div>",h+='<div class="zone-bar">',h+='<div class="zone-h">料區 <span class="layer-sub">'+(db.zonesLocked?"已固定，只能從選單挑":"先設定料區名稱，固定後變成下拉選單")+"</span></div>",h+='<div class="chips">',db.zones.length||(h+='<span class="muted-sm">尚無料區</span>'),db.zones.forEach(function(z,i){h+='<span class="chip zone">'+esc(z)+(db.zonesLocked?"":'<button type="button" class="chip-x" data-act="zone-del" data-idx="'+i+'">×</button>')+"</span>"}),h+="</div>",db.zonesLocked||(h+='<div class="opt-add tight"><input type="text" id="zoneName" placeholder="輸入料區名稱，例：A 料區"><button type="button" class="btn sm" data-act="zone-add">＋ 加入料區</button></div>'),h+='<div class="opt-add"><button type="button" class="btn '+(db.zonesLocked?"ghost":"primary")+' sm" data-act="zone-lock">'+(db.zonesLocked?"🔓 解除固定料區":"🔒 固定料區（變成下拉選單）")+"</button></div>",h+="</div>",locked||(h+='<div class="opt-add">',h+='<input type="text" id="matName" placeholder="材料名稱，例：水泥">',h+='<input type="text" id="matUnit" placeholder="單位，例：包" style="max-width:130px">',h+='<button type="button" class="btn sm" data-act="mat-add">＋ 新增一張材料表</button>',h+="</div>"),sh.mats.length||(h+='<div class="tbl-empty boxed">尚無材料表'+(locked?"":"，請於上方新增（一個材料一張表）")+"。</div>"),h+='<div class="mat-grid">',sh.mats.forEach(function(m,i){var entries=matEntries(m);if(h+='<div class="mat-card" data-mat="'+esc(m.id)+'">',h+='<div class="mat-h">',h+='<span class="mat-no">'+(i+1)+"</span>",h+='<span class="mat-name">'+(esc(m.name)||'<span class="muted-sm">（未命名）</span>')+"</span>",h+='<span class="mat-unit">'+(esc(m.unit)||"—")+"</span>",locked||(h+='<button type="button" class="xbtn" data-act="mat-del" data-id="'+esc(m.id)+'" title="移除這張材料表">×</button>'),h+="</div>",h+='<div class="mat-zone">',h+='<span class="mat-zone-l">料區</span>',db.zonesLocked){var zopts='<option value="">— 選擇料區 —</option>',zfound=!1;db.zones.forEach(function(z){z===m.zone&&(zfound=!0),zopts+='<option value="'+esc(z)+'"'+(z===m.zone?" selected":"")+">"+esc(z)+"</option>"}),m.zone&&!zfound&&(zopts+='<option value="'+esc(m.zone)+'" selected>'+esc(m.zone)+"（不在名單）</option>"),h+='<select class="cell-input sel" data-act="mat-zone" data-id="'+esc(m.id)+'">'+zopts+"</select>"}else h+='<input class="cell-input" data-act="mat-zone" data-id="'+esc(m.id)+'" value="'+esc(m.zone)+'" placeholder="料區（可留空）">';h+="</div>",h+='<div class="mat-qty-h">數量</div>',h+='<div class="qty-cell">',entries.length?entries.forEach(function(e){h+='<div class="qty-row">',h+='<input class="cell-input" data-act="mat-qty" data-id="'+esc(m.id)+'" data-eid="'+esc(e.id)+'" value="'+esc(e.v)+'" placeholder="填寫">',!locked&&entries.length>1&&(h+='<button type="button" class="qty-del" data-act="mat-qty-del" data-id="'+esc(m.id)+'" data-eid="'+esc(e.id)+'" title="移除這筆">×</button>'),h+="</div>"}):h+='<div class="qty-row"><input class="cell-input" data-act="mat-qty" data-id="'+esc(m.id)+'" data-eid="" value="" placeholder="填寫"></div>',locked||(h+='<button type="button" class="qty-add" data-act="mat-qty-add" data-id="'+esc(m.id)+'">＋ 新增一筆數量</button>'),h+="</div>",h+='<div class="mat-tot"><span>總合計</span><b data-tot="'+esc(m.id)+'">'+fmtNum(matTotal(m))+"</b><i>"+esc(m.unit||"")+"</i></div>",h+="</div>"}),h+="</div>",h+='<div class="mat-sum" id="matSum">'+matSumHTML(sh)+"</div>",h+="</div>",h+='<div class="btnrow">',h+='<button type="button" class="btn ghost sm" data-act="print">🖨 列印</button>',h+='<div class="spacer"></div>',h+='<button type="button" class="btn danger sm" data-act="sheet-del">🗑 刪除這張表</button>',h+="</div>",h+="</div></section>",h}function onInput(e){var t=e.target,act=t.getAttribute&&t.getAttribute("data-act");if(act){var sh=activeSheet();if(sh){var id=t.getAttribute("data-id");if(act==="sheet-title"){sh.title=t.value,save(),renderNav();return}if(act==="proj-name"){sh.project.name=t.value,save();return}if(act==="proj-item"){sh.project.item=t.value,save(),renderNav();return}if(act==="rec-date"||act==="rec-insp"||act==="rec-sup"||act==="rec-no"){var r=sh.records.filter(function(x){return x.id===id})[0];if(!r)return;var k=act==="rec-date"?"date":act==="rec-insp"?"insp":act==="rec-sup"?"sup":"no";r[k]=t.value,save();return}if(act==="mat-zone"){var mz=sh.mats.filter(function(x){return x.id===id})[0];mz&&(mz.zone=t.value,save());return}var col=sh.dataCols.filter(function(x){return x.id===id})[0];if(col){if(act==="col-std"){col.std=t.value,save();return}if(act==="col-calc"){col.calc=t.value,save();var outs=document.querySelector('[data-calc="'+id+'"]');if(outs){var nr0=rowCalc(sh,col);nr0&&nr0.v!==void 0?(outs.className="calc-out",outs.innerHTML="＝<b>"+fmtNum(nr0.v)+"</b>"):nr0&&nr0.na?(outs.className="calc-out na",outs.innerHTML="＝<b>—</b>"):nr0&&nr0.err?(outs.className="calc-out bad",outs.innerHTML="＝<b>"+esc(nr0.err)+"</b>"):outs.parentNode.removeChild(outs)}return}if(act==="col-tmpl"){col.tmpl=t.value,save();var pv=document.querySelector('[data-prev="'+id+'"]');pv&&(pv.innerHTML=tmplPreview(col.tmpl));return}if(act==="slot"){var key=t.getAttribute("data-slot"),vals=colVals(sh,col);vals[key]=t.value,save();var out=document.querySelector('[data-calc="'+id+'"]');if(out){var nr=rowCalc(sh,col);nr&&nr.v!==void 0?out.innerHTML="＝<b>"+fmtNum(nr.v)+"</b>":nr&&nr.na&&(out.innerHTML="＝<b>—</b>")}sh.dataCols.forEach(function(c){if(!(!c.calc||c.id===id)){var o2=document.querySelector('[data-calc="'+c.id+'"]');if(o2){var n2=rowCalc(sh,c);n2&&n2.v!==void 0?o2.innerHTML="＝<b>"+fmtNum(n2.v)+"</b>":n2&&n2.na&&(o2.innerHTML="＝<b>—</b>")}}});return}}}}}var PILE_TPL=[["上D19◎12cm","上D19；{cm}／{支}",""],["下D19◎20cm","下D19；{cm}／{支}",""],["深度L=21.55m","深度＝{m}",""],["主筋搭接Ld=1m","主筋搭接Ld＝{m}",""],["銲道≧4.5cm，三處","銲道＝{cm}，{處}",""],["箍筋搭接Ld=60cm","箍筋搭接Ld＝{cm}",""],["兩處焊道≧10cm","焊道＝{cm}，{處}",""],["儀器高：EL","EL＝{m}",""],["垂直度≦1/100","垂直度≦1/100　{}",""],["鋼筋頂EL1.2","EL：{m}","=r8-r3+0.1"],["D≧60cm","D＝{cm}",""]];function onClick(e){var t=e.target.closest?e.target.closest("[data-act]"):null;if(t){var act=t.getAttribute("data-act"),id=t.getAttribute("data-id"),sh=activeSheet();if(act==="nav"){e.preventDefault(),db.activeId=id,save(),render(),window.scrollTo({top:0,behavior:"smooth"});return}if(act==="sheet-new"){var s=normSheet({id:uid(),title:"新查驗紀錄表",locked:!1,project:{name:"",item:""},records:[],dataCols:[],mats:[],dataVals:{}});db.sheets.push(s),db.activeId=s.id,save(),render(),toast("已建立新的查驗紀錄表");return}if(act==="ppl-add"){var kind=t.getAttribute("data-kind"),inp=$(kind==="insp"?"pplInsp":"pplSup"),nm=inp?String(inp.value||"").trim():"";if(!nm){toast("請輸入姓名","bad"),inp&&inp.focus();return}var arr=kind==="insp"?db.people.insp:db.people.sup;if(arr.indexOf(nm)>=0){toast("名單已有「"+nm+"」","bad");return}arr.push(nm),save(),render(),toast("已加入「"+nm+"」");return}if(act==="ppl-del"){var k2=t.getAttribute("data-kind"),ix=parseInt(t.getAttribute("data-idx"),10),a2=k2==="insp"?db.people.insp:db.people.sup;ix>=0&&ix<a2.length&&a2.splice(ix,1),save(),render();return}if(act==="ppl-lock"){if(!db.peopleLocked){if(!db.people.insp.length&&!db.people.sup.length){toast("請先輸入人員名單","bad");return}if(!confirm("固定後人員名單不可再增減，查驗紀錄只能從下拉選單挑選。確定固定？"))return}db.peopleLocked=!db.peopleLocked,save(),render(),toast(db.peopleLocked?"人員名單已固定，已變成下拉選單":"已解除固定，可再修改名單");return}if(act==="zone-add"){var zi=$("zoneName"),zn=zi?String(zi.value||"").trim():"";if(!zn){toast("請輸入料區名稱","bad"),zi&&zi.focus();return}if(db.zones.indexOf(zn)>=0){toast("料區已有「"+zn+"」","bad");return}db.zones.push(zn),save(),render(),toast("已加入料區「"+zn+"」");return}if(act==="zone-del"){var zx=parseInt(t.getAttribute("data-idx"),10);zx>=0&&zx<db.zones.length&&db.zones.splice(zx,1),save(),render();return}if(act==="zone-lock"){if(!db.zonesLocked){if(!db.zones.length){toast("請先設定料區名稱","bad");return}if(!confirm("固定後料區不可再增減，材料表只能從下拉選單挑選。確定固定？"))return}db.zonesLocked=!db.zonesLocked,save(),render(),toast(db.zonesLocked?"料區已固定，已變成下拉選單":"已解除固定，可再修改料區");return}if(sh){if(act==="lock"){sh.locked=!sh.locked,save(),render(),toast(sh.locked?"已固定，開始填寫實際量測值、查驗紀錄與材料數量":"已解除固定，可再修改欄位");return}if(act==="rec-add"){sh.records.push({id:uid(),date:todayISO(),insp:"",sup:"",no:""}),save(),render();return}if(act==="rec-del"){sh.records=sh.records.filter(function(x){return x.id!==id}),save(),render();return}if(act==="col-add"){var st=(($("colStd")||{}).value||"").trim(),tp=(($("colTmpl")||{}).value||"").trim()||"{}",cl=(($("colCalc")||{}).value||"").trim();if(!st&&tp==="{}"){toast("請填寫設計／標準值","bad"),$("colStd")&&$("colStd").focus();return}sh.dataCols.push({id:uid(),std:st,tmpl:tp,calc:cl}),save(),render();return}if(act==="tmpl-pile"){if(sh.dataCols.length&&!confirm("會把這 11 項範本加在現有 "+sh.dataCols.length+" 項之後，確定？"))return;PILE_TPL.forEach(function(r){sh.dataCols.push({id:uid(),std:r[0],tmpl:r[1],calc:r[2]})}),save(),render(),toast("已套用預壘樁範本 11 項");return}if(act==="col-del"){if(!confirm("確定移除這項查驗項目？已填的實際量測值也會一併刪除。"))return;sh.dataCols=sh.dataCols.filter(function(x){return x.id!==id}),delete sh.dataVals[id],save(),render();return}if(act==="mat-add"){var mn=($("matName")||{}).value||"",mu=($("matUnit")||{}).value||"";if(!mn.trim()){toast("請填寫材料名稱","bad"),$("matName")&&$("matName").focus();return}sh.mats.push({id:uid(),name:mn.trim(),unit:mu.trim(),zone:"",entries:[]}),save(),render(),toast("已新增材料表「"+mn.trim()+"」");return}if(act==="mat-del"){if(!confirm("確定移除這張材料表？已填的數量也會一併刪除。"))return;sh.mats=sh.mats.filter(function(x){return x.id!==id}),save(),render();return}if(act==="mat-qty-add"){var mm=sh.mats.filter(function(x){return x.id===id})[0];if(!mm)return;matEntries(mm).push({id:uid(),v:""}),save(),render();var all=document.querySelectorAll('[data-act="mat-qty"][data-id="'+id+'"]');all.length&&all[all.length-1].focus();return}if(act==="mat-qty-del"){var eid2=t.getAttribute("data-eid"),mm2=sh.mats.filter(function(x){return x.id===id})[0];if(!mm2)return;mm2.entries=matEntries(mm2).filter(function(x){return x.id!==eid2}),save(),render();return}if(act==="sheet-del"){if(!confirm("確定刪除「"+(sh.title||"未命名")+`」這張查驗紀錄表？
-它的查驗資料與材料管控也會一併刪除。`))return;db.sheets=db.sheets.filter(function(x){return x.id!==sh.id}),db.activeId=db.sheets.length?db.sheets[0].id:null,save(),render(),toast("已刪除");return}if(act==="print"){window.print();return}}}}document.addEventListener("input",function(e){var t=e.target;if(t.getAttribute&&t.getAttribute("data-act")==="mat-qty"){var sh=activeSheet();if(sh){var mid=t.getAttribute("data-id"),eid=t.getAttribute("data-eid"),m=sh.mats.filter(function(x){return x.id===mid})[0];if(m){var arr=matEntries(m);if(eid){var e2=arr.filter(function(x){return x.id===eid})[0];e2&&(e2.v=t.value)}else{var ne={id:uid(),v:t.value};arr.push(ne),t.setAttribute("data-eid",ne.id)}save(),updateMatTotals(sh)}}}});function exportJSON(){var blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob),a.download="查驗助手v2_備份_"+todayISO()+".json",document.body.appendChild(a),a.click(),setTimeout(function(){URL.revokeObjectURL(a.href),a.remove()},1e3),toast("已匯出備份")}function importJSON(file){var fr=new FileReader;fr.onload=function(){try{var obj=JSON.parse(fr.result);if(!obj||!Array.isArray(obj.sheets))throw new Error("格式不符");if(!confirm("匯入會覆蓋目前所有資料（共 "+db.sheets.length+" 張表），確定？"))return;(!obj.people||typeof obj.people!="object")&&(obj.people={insp:[],sup:[]}),Array.isArray(obj.people.insp)||(obj.people.insp=[]),Array.isArray(obj.people.sup)||(obj.people.sup=[]),typeof obj.peopleLocked!="boolean"&&(obj.peopleLocked=!1),Array.isArray(obj.zones)||(obj.zones=[]),typeof obj.zonesLocked!="boolean"&&(obj.zonesLocked=!1),obj.sheets.forEach(normSheet),db=obj,!db.activeId&&db.sheets.length&&(db.activeId=db.sheets[0].id),save(),render(),toast("已匯入 "+db.sheets.length+" 張表")}catch(err){toast("匯入失敗："+err.message,"bad")}},fr.readAsText(file)}document.addEventListener("input",onInput),document.addEventListener("change",onInput),document.addEventListener("click",onClick),$("expBtn").addEventListener("click",exportJSON),$("impBtn").addEventListener("click",function(){$("impFile").click()}),$("impFile").addEventListener("change",function(e){e.target.files&&e.target.files[0]&&importJSON(e.target.files[0]),e.target.value=""}),render()})();
+(function () {
+  "use strict";
+  var KEY = "v2-sheets-v1";
+
+  /* ---------- 基本工具 ---------- */
+  function $(id) { return document.getElementById(id); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function numOf(s) {
+    var n = parseFloat(String(s == null ? "" : s).replace(/[,\s]/g, ""));
+    return isFinite(n) ? n : NaN;
+  }
+  function fmtNum(n) { return isFinite(n) ? String(Math.round(n * 1e3) / 1e3) : "0"; }
+
+  var toastEl = null, toastT = null;
+  function toast(msg, kind) {
+    if (!toastEl) { toastEl = document.createElement("div"); toastEl.id = "toast"; document.body.appendChild(toastEl); }
+    toastEl.textContent = msg;
+    toastEl.className = "on" + (kind ? " " + kind : "");
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { toastEl.className = ""; }, 2600);
+  }
+
+  /* ---------- 範本語法 ---------- */
+  function parseTmpl(tmpl) {
+    var s = String(tmpl == null ? "" : tmpl);
+    if (!s) s = "{}";
+    var out = [], re = /\{([^{}]*)\}/g, last = 0, i = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > last) out.push({ t: "text", v: s.slice(last, m.index) });
+      out.push({ t: "slot", unit: m[1], key: String.fromCharCode(97 + i) });
+      i++; last = re.lastIndex;
+    }
+    if (last < s.length) out.push({ t: "text", v: s.slice(last) });
+    return i ? out : [{ t: "text", v: s }];
+  }
+  function colVals(sh, col) {
+    var v = sh.dataVals[col.id];
+    if (!v || typeof v !== "object" || Array.isArray(v)) { v = {}; sh.dataVals[col.id] = v; }
+    return v;
+  }
+  function firstSlotNum(sh, col) {
+    var v = colVals(sh, col), toks = parseTmpl(col.tmpl);
+    for (var i = 0; i < toks.length; i++) if (toks[i].t === "slot") return numOf(v[toks[i].key]);
+    return NaN;
+  }
+  function rowCalc(sh, col) {
+    var f = String(col.calc == null ? "" : col.calc).replace(/^\s*=/, "").trim();
+    if (!f) return null;
+    if (!/^[0-9a-z+\-*/().\s]+$/.test(f)) return { err: "格式不正確" };
+    var vals = colVals(sh, col), ok = true;
+    var expr = f.replace(/([a-z])(\d*)/g, function (m0, ch, num) {
+      if (ch === "r" && num) {
+        var c2 = sh.dataCols[parseInt(num, 10) - 1];
+        if (!c2) { ok = false; return "0"; }
+        var n2 = firstSlotNum(sh, c2);
+        return isFinite(n2) ? "(" + n2 + ")" : (ok = false, "0");
+      }
+      if (num) { ok = false; return "0"; }
+      var n = numOf(vals[ch]);
+      return isFinite(n) ? "(" + n + ")" : (ok = false, "0");
+    });
+    if (!ok) return { na: 1 };
+    try {
+      var r = Function('"use strict";return (' + expr + ")")();
+      if (typeof r !== "number" || !isFinite(r)) return { err: "無法計算" };
+      return { v: Math.round(r * 1e3) / 1e3 };
+    } catch (e) { return { err: "無法計算" }; }
+  }
+  /* 實際量測值的純文字（給表單用） */
+  function actualText(sh, col) {
+    var toks = parseTmpl(col.tmpl), vals = colVals(sh, col), s = "";
+    toks.forEach(function (k) {
+      if (k.t === "text") s += k.v;
+      else {
+        var v = String(vals[k.key] == null ? "" : vals[k.key]).trim();
+        s += (v || "＿＿") + (k.unit || "");
+      }
+    });
+    var r = rowCalc(sh, col);
+    if (r) {
+      if (r.v !== undefined) s += "＝" + fmtNum(r.v);
+      else if (r.na) s += "＝—";
+      else if (r.err) s += "＝" + r.err;
+    }
+    return s;
+  }
+
+  /* ---------- 資料 ---------- */
+  function blankDB() {
+    return {
+      v: 5, activeId: null, page: "sheet", sheets: [],
+      people: { insp: [], sup: [] }, peopleLocked: false,
+      zones: [], zonesLocked: false,
+      formSheetId: null, formRecordId: null
+    };
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return blankDB();
+      var d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.sheets)) return blankDB();
+      if (!d.people || typeof d.people !== "object") d.people = { insp: [], sup: [] };
+      if (!Array.isArray(d.people.insp)) d.people.insp = [];
+      if (!Array.isArray(d.people.sup)) d.people.sup = [];
+      if (typeof d.peopleLocked !== "boolean") d.peopleLocked = false;
+      if (!Array.isArray(d.zones)) d.zones = [];
+      if (typeof d.zonesLocked !== "boolean") d.zonesLocked = false;
+      if (d.page !== "forms") d.page = "sheet";
+      d.sheets.forEach(normSheet);
+      return d;
+    } catch (e) { return blankDB(); }
+  }
+  function normSheet(s) {
+    if (!s.id) s.id = uid();
+    if (typeof s.title !== "string") s.title = "未命名查驗紀錄表";
+    if (typeof s.locked !== "boolean") s.locked = false;
+    if (!Array.isArray(s.dataCols)) s.dataCols = [];
+    if (!Array.isArray(s.mats)) s.mats = [];
+    if (!Array.isArray(s.photos)) s.photos = [];
+    if (!s.dataVals || typeof s.dataVals !== "object") s.dataVals = {};
+    if (!s.project || typeof s.project !== "object") s.project = { name: "", item: "" };
+    if (typeof s.project.name !== "string") s.project.name = "";
+    if (typeof s.project.item !== "string") s.project.item = "";
+    if (!Array.isArray(s.records)) s.records = [];
+    s.records.forEach(function (r) {
+      if (!r.id) r.id = uid();
+      ["date", "insp", "sup", "no"].forEach(function (k) {
+        if (typeof r[k] !== "string") r[k] = r[k] == null ? "" : String(r[k]);
+      });
+    });
+    s.dataCols.forEach(function (c) {
+      if (!c.id) c.id = uid();
+      if (typeof c.std !== "string") c.std = c.std == null ? "" : String(c.std);
+      if (typeof c.tmpl !== "string") c.tmpl = "{}";
+      if (!String(c.tmpl).length) c.tmpl = "{}";
+      if (typeof c.calc !== "string") c.calc = "";
+      var v = s.dataVals[c.id];
+      if (typeof v === "string") s.dataVals[c.id] = v.trim() ? { a: v } : {};
+      else if (!v || typeof v !== "object" || Array.isArray(v)) s.dataVals[c.id] = {};
+    });
+    s.mats.forEach(function (m) {
+      if (!m.id) m.id = uid();
+      if (typeof m.name !== "string") m.name = "";
+      if (typeof m.unit !== "string") m.unit = "";
+      if (typeof m.zone !== "string") m.zone = "";
+      if (!Array.isArray(m.entries)) m.entries = [];
+      m.entries.forEach(function (e) {
+        if (!e || typeof e !== "object") return;
+        if (!e.id) e.id = uid();
+        if (typeof e.v !== "string") e.v = String(e.v == null ? "" : e.v);
+      });
+    });
+    s.photos.forEach(function (p) {
+      if (!p.id) p.id = uid();
+      ["place", "item", "date", "note"].forEach(function (k) {
+        if (typeof p[k] !== "string") p[k] = p[k] == null ? "" : String(p[k]);
+      });
+      if (!Array.isArray(p.imgs)) p.imgs = [];
+    });
+    return s;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
+    catch (e) { toast("儲存失敗：瀏覽器空間可能已滿（照片太多？）", "bad"); return false; }
+  }
+  function matEntries(m) { if (!Array.isArray(m.entries)) m.entries = []; return m.entries; }
+  function matTotal(m) {
+    return matEntries(m).reduce(function (a, e) { var n = numOf(e.v); return a + (isFinite(n) ? n : 0); }, 0);
+  }
+
+  var db = load();
+
+  function activeSheet() {
+    if (!db.sheets.length) return null;
+    var s = db.sheets.filter(function (x) { return x.id === db.activeId; })[0];
+    if (!s) { s = db.sheets[0]; db.activeId = s.id; }
+    return s;
+  }
+  function sheetById(id) { return db.sheets.filter(function (x) { return x.id === id; })[0] || null; }
+
+  /* ---------- 導覽 ---------- */
+  function renderNav() {
+    var nav = $("sheetNav"), h = "";
+    h += '<a class="navchip page' + (db.page === "sheet" ? " on" : "") + '" href="#" data-act="page" data-page="sheet">📋 查驗紀錄表</a>';
+    h += '<a class="navchip page' + (db.page === "forms" ? " on" : "") + '" href="#" data-act="page" data-page="forms">🖨 表單製作</a>';
+    h += '<span class="navsep"></span>';
+    if (db.page === "sheet") {
+      db.sheets.forEach(function (s) {
+        var nm = s.project && s.project.item ? s.project.item : (s.title || "未命名");
+        h += '<a class="navchip' + (s.id === db.activeId ? " on" : "") + '" href="#" data-act="nav" data-id="' + esc(s.id) + '">' +
+          (s.locked ? "🔒 " : "📄 ") + esc(nm) + "</a>";
+      });
+      h += '<button type="button" class="navchip add" data-act="sheet-new">＋ 新表</button>';
+    }
+    nav.innerHTML = h;
+  }
+
+  function render() {
+    renderNav();
+    var main = $("main");
+    if (db.page === "forms") { main.innerHTML = renderForms(); return; }
+    var sh = activeSheet();
+    if (!sh) {
+      main.innerHTML = '<section class="card empty-card"><div class="empty-ico">📋</div>' +
+        "<h2>還沒有查驗紀錄表</h2>" +
+        '<p class="muted">每一張查驗紀錄表代表一個工項，各自擁有自己的表頭、查驗資料表與材料管控表。</p>' +
+        '<button type="button" class="btn primary" data-act="sheet-new">＋ 建立第一張查驗紀錄表</button></section>';
+      return;
+    }
+    main.innerHTML = renderSheet(sh);
+  }
+
+  /* ---------- 紀錄表 ---------- */
+  function renderActual(sh, col) {
+    var toks = parseTmpl(col.tmpl), vals = colVals(sh, col), h = '<span class="tm-wrap">';
+    toks.forEach(function (k) {
+      if (k.t === "text") h += '<span class="tm-text">' + esc(k.v) + "</span>";
+      else h += '<span class="tm-slot"><input class="cell-input slot-in" data-act="slot" data-id="' + esc(col.id) +
+        '" data-slot="' + esc(k.key) + '" value="' + esc(vals[k.key] || "") + '" placeholder="　" inputmode="' +
+        (k.unit ? "decimal" : "text") + '">' + (k.unit ? '<span class="tm-unit">' + esc(k.unit) + "</span>" : "") + "</span>";
+    });
+    var r = rowCalc(sh, col);
+    if (r) {
+      if (r.v !== undefined) h += '<span class="calc-out" data-calc="' + esc(col.id) + '">＝<b>' + fmtNum(r.v) + "</b></span>";
+      else if (r.na) h += '<span class="calc-out na" data-calc="' + esc(col.id) + '">＝<b>—</b></span>';
+      else h += '<span class="calc-out bad" data-calc="' + esc(col.id) + '">＝<b>' + esc(r.err) + "</b></span>";
+    }
+    return h + "</span>";
+  }
+  function tmplPreview(tmpl) {
+    var toks = parseTmpl(tmpl), h = "";
+    toks.forEach(function (k) {
+      if (k.t === "text") h += esc(k.v);
+      else h += '<span class="pv-slot"></span>' + (k.unit ? '<span class="pv-unit">' + esc(k.unit) + "</span>" : "");
+    });
+    return h;
+  }
+  function personSelect(act, cur, list, ph, rid) {
+    var opts = '<option value="">' + esc(ph) + "</option>", found = false;
+    list.forEach(function (n) {
+      if (n === cur) found = true;
+      opts += '<option value="' + esc(n) + '"' + (n === cur ? " selected" : "") + ">" + esc(n) + "</option>";
+    });
+    if (cur && !found) opts += '<option value="' + esc(cur) + '" selected>' + esc(cur) + "（不在名單）</option>";
+    return '<select class="cell-input sel" data-act="' + act + '" data-id="' + esc(rid || "") + '">' + opts + "</select>";
+  }
+  function matSumHTML(sh) {
+    if (!sh.mats.length) return "";
+    var groups = {}, order = [];
+    sh.mats.forEach(function (m) {
+      var u = (m.unit || "").trim() || "（未填單位）";
+      if (!groups[u]) { groups[u] = 0; order.push(u); }
+      groups[u] += matTotal(m);
+    });
+    return "本表材料總合計：" + order.map(function (u) {
+      return "<b>" + esc(u) + " " + fmtNum(groups[u]) + "</b>";
+    }).join("　·　");
+  }
+
+  function renderSheet(sh) {
+    var locked = !!sh.locked, h = "";
+    h += '<section class="card" id="sheet-' + esc(sh.id) + '">';
+    h += '<div class="card-h"><div class="card-h-main">';
+    h += '<input class="sheet-title" data-act="sheet-title" value="' + esc(sh.title) + '"' + (locked ? " readonly" : "") +
+      ' placeholder="查驗紀錄表名稱（例：預壘樁 PR4）">';
+    h += '<div class="hint">' + (locked
+      ? "已固定：表頭與欄位不可再改，只能填「實際量測值」、逐筆查驗紀錄與材料數量。"
+      : "設定中：可自由增減表頭與欄位，設定完成後按「🔒 固定」即可開始填寫。") + "</div>";
+    h += "</div>";
+    h += '<div class="badge">' + sh.dataCols.length + " 項查驗 · " + sh.mats.length + " 張材料表</div>";
+    h += "</div>";
+
+    h += '<div class="card-b">';
+
+    /* 表頭 */
+    h += '<div class="subcard"><div class="subcard-h">';
+    h += '<div class="subcard-t">表頭</div>';
+    h += '<div class="opt-state' + (locked ? " locked" : "") + '">' + (locked ? "已固定" : "設定中") + "</div>";
+    h += '<div class="spacer"></div>';
+    h += '<button type="button" class="btn ' + (locked ? "ghost" : "primary") + ' sm" data-act="lock">' +
+      (locked ? "🔓 解除固定" : "🔒 固定") + "</button>";
+    h += "</div>";
+
+    h += '<div class="hdr-layer"><div class="layer-tag">第一層 · 固定<span class="layer-sub">設定一次，固定後不再改</span></div>';
+    h += '<div class="proj-row">';
+    h += '<label class="proj-fld"><span>工程名稱</span><input class="cell-input" data-act="proj-name" value="' +
+      esc(sh.project.name) + '"' + (locked ? " readonly" : "") + ' placeholder="例：布袋商港聯外道路新闢工程"></label>';
+    h += '<label class="proj-fld"><span>工項</span><input class="cell-input" data-act="proj-item" value="' +
+      esc(sh.project.item) + '"' + (locked ? " readonly" : "") + ' placeholder="例：預壘樁"></label>';
+    h += "</div></div>";
+
+    h += '<div class="hdr-layer"><div class="layer-tag">第二層 · 逐筆<span class="layer-sub">每筆查驗紀錄各自填</span></div>';
+    h += '<div class="tbl-scroll"><table class="tbl rec-tbl"><thead><tr>' +
+      '<th class="c" style="width:46px">#</th><th style="width:150px">日期</th><th>查驗人員</th><th>監造人員</th>' +
+      '<th style="width:130px">編號</th>' + (locked ? "" : '<th class="c" style="width:56px">操作</th>') + "</tr></thead><tbody>";
+    if (!sh.records.length) {
+      h += '<tr><td colspan="' + (locked ? 5 : 6) + '" class="tbl-empty">尚無查驗紀錄' +
+        (locked ? "" : "，請於下方按「＋ 新增一筆查驗紀錄」") + "。</td></tr>";
+    }
+    sh.records.forEach(function (r, i) {
+      h += "<tr>";
+      h += '<td class="c">' + (i + 1) + "</td>";
+      h += '<td><input class="cell-input" type="date" data-act="rec-date" data-id="' + esc(r.id) + '" value="' + esc(r.date) + '"></td>';
+      h += "<td>" + (db.peopleLocked
+        ? personSelect("rec-insp", r.insp, db.people.insp, "— 選擇查驗人員 —", r.id)
+        : '<input class="cell-input" data-act="rec-insp" data-id="' + esc(r.id) + '" value="' + esc(r.insp) + '" placeholder="查驗人員">') + "</td>";
+      h += "<td>" + (db.peopleLocked
+        ? personSelect("rec-sup", r.sup, db.people.sup, "— 選擇監造人員 —", r.id)
+        : '<input class="cell-input" data-act="rec-sup" data-id="' + esc(r.id) + '" value="' + esc(r.sup) + '" placeholder="監造人員">') + "</td>";
+      h += '<td><input class="cell-input" data-act="rec-no" data-id="' + esc(r.id) + '" value="' + esc(r.no) + '" placeholder="編號"></td>';
+      if (!locked) h += '<td class="c"><button type="button" class="xbtn" data-act="rec-del" data-id="' + esc(r.id) + '" title="移除">×</button></td>';
+      h += "</tr>";
+    });
+    h += "</tbody></table></div>";
+    if (!locked) h += '<div class="opt-add"><button type="button" class="btn sm" data-act="rec-add">＋ 新增一筆查驗紀錄</button></div>';
+    h += "</div>";
+
+    /* 人員名單 */
+    h += '<div class="hdr-layer people-layer"><div class="layer-tag">人員名單<span class="layer-sub">' +
+      (db.peopleLocked ? "已固定，只能從選單挑" : "先輸入名單，固定後變成下拉選單") + "</span></div>";
+    h += '<div class="people-grid">';
+    ["insp", "sup"].forEach(function (kind) {
+      var label = kind === "insp" ? "查驗人員" : "監造人員";
+      var arr = db.people[kind];
+      h += '<div class="people-col"><div class="people-h">' + label + ' <span class="cnt">' + arr.length + "</span></div>";
+      h += '<div class="chips">';
+      if (!arr.length) h += '<span class="muted-sm">尚無名單</span>';
+      arr.forEach(function (n, i) {
+        h += '<span class="chip">' + esc(n) + (db.peopleLocked ? "" :
+          '<button type="button" class="chip-x" data-act="ppl-del" data-kind="' + kind + '" data-idx="' + i + '">×</button>') + "</span>";
+      });
+      h += "</div>";
+      if (!db.peopleLocked) {
+        h += '<div class="opt-add tight"><input type="text" id="ppl' + (kind === "insp" ? "Insp" : "Sup") +
+          '" placeholder="輸入' + label + '姓名"><button type="button" class="btn sm" data-act="ppl-add" data-kind="' + kind + '">＋ 加入</button></div>';
+      }
+      h += "</div>";
+    });
+    h += "</div>";
+    h += '<div class="opt-add"><button type="button" class="btn ' + (db.peopleLocked ? "ghost" : "primary") + ' sm" data-act="ppl-lock">' +
+      (db.peopleLocked ? "🔓 解除固定人員名單" : "🔒 固定人員名單（變成下拉選單）") + "</button></div>";
+    h += "</div></div>";
+
+    /* 查驗資料表 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">查驗資料表</div><div class="spacer"></div>' +
+      '<div class="badge sm">' + sh.dataCols.length + " 項</div></div>";
+    if (!locked) {
+      h += '<div class="opt-add">';
+      h += '<input type="text" id="colStd" placeholder="設計／標準值，例：上D19◎12cm">';
+      h += '<input type="text" id="colTmpl" placeholder="實際量測值範本，例：上D19；{cm}／{支}">';
+      h += '<input type="text" id="colCalc" placeholder="計算式（選填）例：=r8-r3+0.1" style="max-width:220px">';
+      h += '<button type="button" class="btn sm" data-act="col-add">＋ 新增項目</button>';
+      h += '<button type="button" class="btn ghost sm" data-act="tmpl-pile">📥 套用預壘樁範本</button>';
+      h += "</div>";
+      h += '<div class="tmpl-help"><b>範本語法</b>：<code>{cm}</code> 產生一個空格並顯示單位 cm；<code>{}</code> 只產生空格不帶單位；其餘文字照原樣顯示。　例：<code>上D19；{cm}／{支}</code> → 上D19；<u>＿</u>cm／<u>＿</u>支。<br><b>計算式</b>：<code>a</code>～<code>c</code> 代表本列第 1～3 個空格，<code>r8</code> 代表第 8 列第 1 個空格，例：<code>=r8-r3+0.1</code>。</div>';
+    }
+    h += '<div class="tbl-scroll"><table class="tbl tmpl-tbl"><thead><tr>' +
+      '<th class="c" style="width:46px">#</th><th style="width:33%">設計／標準值</th><th>實際量測值</th>' +
+      (locked ? "" : '<th class="c" style="width:56px">操作</th>') + "</tr></thead><tbody>";
+    if (!sh.dataCols.length) {
+      h += '<tr><td colspan="' + (locked ? 3 : 4) + '" class="tbl-empty">尚無查驗項目' +
+        (locked ? "" : "，請於上方新增，或按「📥 套用預壘樁範本」") + "。</td></tr>";
+    }
+    sh.dataCols.forEach(function (c, i) {
+      h += "<tr>";
+      h += '<td class="c">' + (i + 1) + "</td>";
+      if (locked) h += '<td class="std-cell">' + (esc(c.std) || '<span class="muted-sm">—</span>') + "</td>";
+      else h += '<td><input class="cell-input w100" data-act="col-std" data-id="' + esc(c.id) + '" value="' + esc(c.std) + '" placeholder="設計／標準值"></td>';
+      if (locked) h += '<td class="act-cell">' + renderActual(sh, c) + "</td>";
+      else {
+        h += '<td class="act-cell"><input class="cell-input w100" data-act="col-tmpl" data-id="' + esc(c.id) + '" value="' +
+          esc(c.tmpl) + '" placeholder="例：上D19；{cm}／{支}"><div class="tmpl-prev" data-prev="' + esc(c.id) + '">' +
+          tmplPreview(c.tmpl) + '</div><input class="cell-input w100 calc-in" data-act="col-calc" data-id="' + esc(c.id) +
+          '" value="' + esc(c.calc) + '" placeholder="計算式（選填）例：=a-b+0.1"></td>';
+      }
+      if (!locked) h += '<td class="c"><button type="button" class="xbtn" data-act="col-del" data-id="' + esc(c.id) + '" title="移除">×</button></td>';
+      h += "</tr>";
+    });
+    h += "</tbody></table></div></div>";
+
+    /* 材料管控 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">材料管控表</div><div class="spacer"></div>' +
+      '<div class="badge sm">' + sh.mats.length + " 張</div></div>";
+    h += '<div class="zone-bar"><div class="zone-h">料區 <span class="layer-sub">' +
+      (db.zonesLocked ? "已固定，只能從選單挑" : "先設定料區名稱，固定後變成下拉選單") + "</span></div>";
+    h += '<div class="chips">';
+    if (!db.zones.length) h += '<span class="muted-sm">尚無料區</span>';
+    db.zones.forEach(function (z, i) {
+      h += '<span class="chip zone">' + esc(z) + (db.zonesLocked ? "" :
+        '<button type="button" class="chip-x" data-act="zone-del" data-idx="' + i + '">×</button>') + "</span>";
+    });
+    h += "</div>";
+    if (!db.zonesLocked) {
+      h += '<div class="opt-add tight"><input type="text" id="zoneName" placeholder="輸入料區名稱，例：A 料區">' +
+        '<button type="button" class="btn sm" data-act="zone-add">＋ 加入料區</button></div>';
+    }
+    h += '<div class="opt-add"><button type="button" class="btn ' + (db.zonesLocked ? "ghost" : "primary") + ' sm" data-act="zone-lock">' +
+      (db.zonesLocked ? "🔓 解除固定料區" : "🔒 固定料區（變成下拉選單）") + "</button></div>";
+    h += "</div>";
+
+    if (!locked) {
+      h += '<div class="opt-add"><input type="text" id="matName" placeholder="材料名稱，例：水泥">' +
+        '<input type="text" id="matUnit" placeholder="單位，例：包" style="max-width:130px">' +
+        '<button type="button" class="btn sm" data-act="mat-add">＋ 新增一張材料表</button></div>';
+    }
+    if (!sh.mats.length) {
+      h += '<div class="tbl-empty boxed">尚無材料表' + (locked ? "" : "，請於上方新增（一個材料一張表）") + "。</div>";
+    }
+    h += '<div class="mat-grid">';
+    sh.mats.forEach(function (m, i) {
+      var entries = matEntries(m);
+      h += '<div class="mat-card" data-mat="' + esc(m.id) + '">';
+      h += '<div class="mat-h"><span class="mat-no">' + (i + 1) + "</span>" +
+        '<span class="mat-name">' + (esc(m.name) || '<span class="muted-sm">（未命名）</span>') + "</span>" +
+        '<span class="mat-unit">' + (esc(m.unit) || "—") + "</span>" +
+        (locked ? "" : '<button type="button" class="xbtn" data-act="mat-del" data-id="' + esc(m.id) + '" title="移除這張材料表">×</button>') +
+        "</div>";
+      h += '<div class="mat-zone"><span class="mat-zone-l">料區</span>';
+      if (db.zonesLocked) {
+        var zopts = '<option value="">— 選擇料區 —</option>', zfound = false;
+        db.zones.forEach(function (z) {
+          if (z === m.zone) zfound = true;
+          zopts += '<option value="' + esc(z) + '"' + (z === m.zone ? " selected" : "") + ">" + esc(z) + "</option>";
+        });
+        if (m.zone && !zfound) zopts += '<option value="' + esc(m.zone) + '" selected>' + esc(m.zone) + "（不在名單）</option>";
+        h += '<select class="cell-input sel" data-act="mat-zone" data-id="' + esc(m.id) + '">' + zopts + "</select>";
+      } else {
+        h += '<input class="cell-input" data-act="mat-zone" data-id="' + esc(m.id) + '" value="' + esc(m.zone) + '" placeholder="料區（可留空）">';
+      }
+      h += "</div>";
+      h += '<div class="mat-qty-h">數量</div><div class="qty-cell">';
+      if (entries.length) {
+        entries.forEach(function (e) {
+          h += '<div class="qty-row"><input class="cell-input" data-act="mat-qty" data-id="' + esc(m.id) +
+            '" data-eid="' + esc(e.id) + '" value="' + esc(e.v) + '" placeholder="填寫">';
+          if (!locked && entries.length > 1) {
+            h += '<button type="button" class="qty-del" data-act="mat-qty-del" data-id="' + esc(m.id) +
+              '" data-eid="' + esc(e.id) + '" title="移除這筆">×</button>';
+          }
+          h += "</div>";
+        });
+      } else {
+        h += '<div class="qty-row"><input class="cell-input" data-act="mat-qty" data-id="' + esc(m.id) + '" data-eid="" value="" placeholder="填寫"></div>';
+      }
+      if (!locked) h += '<button type="button" class="qty-add" data-act="mat-qty-add" data-id="' + esc(m.id) + '">＋ 新增一筆數量</button>';
+      h += "</div>";
+      h += '<div class="mat-tot"><span>總合計</span><b data-tot="' + esc(m.id) + '">' + fmtNum(matTotal(m)) +
+        "</b><i>" + esc(m.unit || "") + "</i></div>";
+      h += "</div>";
+    });
+    h += "</div>";
+    h += '<div class="mat-sum" id="matSum">' + matSumHTML(sh) + "</div>";
+    h += "</div>";
+
+    h += '<div class="btnrow">';
+    h += '<button type="button" class="btn ghost sm" data-act="print">🖨 列印</button>';
+    h += '<button type="button" class="btn primary sm" data-act="goto-forms">🖨 用這張表製作表單</button>';
+    h += '<div class="spacer"></div>';
+    h += '<button type="button" class="btn danger sm" data-act="sheet-del">🗑 刪除這張表</button>';
+    h += "</div>";
+
+    h += "</div></section>";
+    return h;
+  }
+
+  /* ---------- 表單製作 ---------- */
+  function formSheet() {
+    var s = sheetById(db.formSheetId);
+    if (!s) { s = activeSheet(); if (s) db.formSheetId = s.id; }
+    return s;
+  }
+  function formRecord(sh) {
+    if (!sh || !sh.records.length) return null;
+    var r = sh.records.filter(function (x) { return x.id === db.formRecordId; })[0];
+    if (!r) { r = sh.records[0]; db.formRecordId = r.id; }
+    return r;
+  }
+
+  function renderForms() {
+    var h = "";
+    if (!db.sheets.length) {
+      return '<section class="card empty-card"><div class="empty-ico">🖨</div><h2>還沒有查驗紀錄表</h2>' +
+        '<p class="muted">表單製作需要先有查驗紀錄表。請先到「查驗紀錄表」建立一張。</p>' +
+        '<button type="button" class="btn primary" data-act="page" data-page="sheet">← 回查驗紀錄表</button></section>';
+    }
+    var sh = formSheet();
+    var rec = formRecord(sh);
+
+    h += '<section class="card"><div class="card-h"><div class="card-h-main">';
+    h += '<div class="subcard-t" style="font-size:17px">表單製作</div>';
+    h += '<div class="hint">用查驗紀錄表的資料，產出查驗單、查驗單附件與相片表。格式依你提供的範本檔。</div>';
+    h += "</div></div><div class=\"card-b\">";
+
+    /* 選擇來源 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">① 選擇來源</div></div>';
+    h += '<div class="opt-add">';
+    h += '<label class="proj-fld" style="max-width:320px"><span>查驗紀錄表</span><select class="cell-input sel" data-act="form-sheet">';
+    db.sheets.forEach(function (s) {
+      var nm = (s.project && s.project.item ? s.project.item : s.title) || "未命名";
+      h += '<option value="' + esc(s.id) + '"' + (s.id === sh.id ? " selected" : "") + ">" + esc(nm) + "</option>";
+    });
+    h += "</select></label>";
+    h += '<label class="proj-fld" style="max-width:320px"><span>查驗紀錄（逐筆）</span><select class="cell-input sel" data-act="form-record">';
+    if (!sh.records.length) h += '<option value="">（此表尚無逐筆紀錄）</option>';
+    sh.records.forEach(function (r, i) {
+      var lab = (r.no || "第" + (i + 1) + "筆") + (r.date ? " · " + r.date : "") + (r.insp ? " · " + r.insp : "");
+      h += '<option value="' + esc(r.id) + '"' + (rec && r.id === rec.id ? " selected" : "") + ">" + esc(lab) + "</option>";
+    });
+    h += "</select></label>";
+    h += "</div></div>";
+
+    /* ② 查驗單 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">② 查驗單</div><div class="spacer"></div>' +
+      '<div class="badge sm">DOCX</div></div>';
+    h += '<div class="form-prev">' + previewInspection(sh, rec) + "</div>";
+    h += '<div class="opt-add"><button type="button" class="btn primary sm" data-act="dl-insp">⬇ 下載 查驗單 (.docx)</button></div>';
+    h += "</div>";
+
+    /* ③ 查驗單附件 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 查驗單附件</div><div class="spacer"></div>' +
+      '<div class="badge sm">XLSX</div></div>';
+    h += '<div class="form-prev">' + previewAttach(sh, rec) + "</div>";
+    h += '<div class="opt-add"><button type="button" class="btn primary sm" data-act="dl-attach">⬇ 下載 查驗單附件 (.xlsx)</button></div>';
+    h += "</div>";
+
+    /* ④ 相片表 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">④ 相片表</div><div class="spacer"></div>' +
+      '<div class="badge sm">' + sh.photos.length + " 組 · DOCX</div></div>";
+    h += '<div class="opt-add">';
+    h += '<input type="text" id="phPlace" placeholder="照片地點，例：東岸洗車台沉沙池底板">';
+    h += '<input type="text" id="phItem" placeholder="拍攝項目，例：鋼筋模板及牆身鋼筋查驗">';
+    h += '<input type="date" id="phDate" value="' + todayISO() + '" style="max-width:160px">';
+    h += '<input type="text" id="phNote" placeholder="說明（選填）" style="max-width:200px">';
+    h += '<button type="button" class="btn sm" data-act="ph-add">＋ 新增一組照片</button>';
+    h += "</div>";
+    if (!sh.photos.length) {
+      h += '<div class="tbl-empty boxed">尚無照片組。新增後可上傳照片（每組最多 3 張，對應範本一頁）。</div>';
+    }
+    h += '<div class="ph-grid">';
+    sh.photos.forEach(function (p, i) {
+      h += '<div class="ph-card">';
+      h += '<div class="ph-h"><span class="mat-no">' + (i + 1) + "</span>" +
+        '<span class="mat-name">' + (esc(p.place) || "（未填地點）") + "</span>" +
+        '<button type="button" class="xbtn" data-act="ph-del" data-id="' + esc(p.id) + '" title="移除">×</button></div>';
+      h += '<div class="ph-fields">';
+      h += '<label><span>照片地點</span><input class="cell-input" data-act="ph-place" data-id="' + esc(p.id) + '" value="' + esc(p.place) + '"></label>';
+      h += '<label><span>拍攝項目</span><input class="cell-input" data-act="ph-item" data-id="' + esc(p.id) + '" value="' + esc(p.item) + '"></label>';
+      h += '<label><span>日期</span><input class="cell-input" type="date" data-act="ph-date" data-id="' + esc(p.id) + '" value="' + esc(p.date) + '"></label>';
+      h += '<label><span>說明</span><input class="cell-input" data-act="ph-note" data-id="' + esc(p.id) + '" value="' + esc(p.note) + '"></label>';
+      h += "</div>";
+      h += '<div class="ph-imgs">';
+      p.imgs.forEach(function (im, j) {
+        h += '<div class="ph-thumb"><img src="' + im.dataUrl + '" alt=""><button type="button" class="ph-x" data-act="ph-img-del" data-id="' +
+          esc(p.id) + '" data-idx="' + j + '">×</button></div>';
+      });
+      if (p.imgs.length < 3) {
+        h += '<label class="ph-add"><input type="file" accept="image/*" multiple data-act="ph-img-add" data-id="' + esc(p.id) + '" hidden>＋ 上傳照片</label>';
+      }
+      h += "</div></div>";
+    });
+    h += "</div>";
+    h += '<div class="opt-add"><button type="button" class="btn primary sm" data-act="dl-photo">⬇ 下載 相片表 (.docx)</button></div>';
+    h += "</div>";
+
+    h += "</div></section>";
+    return h;
+  }
+
+  function previewInspection(sh, rec) {
+    if (!rec) return '<div class="muted-sm">此表尚無逐筆查驗紀錄，請先到「查驗紀錄表」新增一筆。</div>';
+    var h = '<div class="doc-prev">';
+    h += '<div class="dp-title">工程施工中請驗單(編號: ' + esc(rec.no || "　　　　") + ")</div>";
+    h += '<div class="dp-line">工程名稱：' + esc(sh.project.name || "＿＿＿＿") + "</div>";
+    h += '<div class="dp-line">施工項目與單元位置：' + esc(sh.project.item || "＿＿＿＿") + "</div>";
+    h += '<div class="dp-line">預定抽 (查)驗日期：' + esc(rec.date || "＿＿＿＿") + "</div>";
+    h += '<div class="dp-line">查驗位置: ' + esc(rec.no || "＿＿＿＿") + "</div>";
+    h += '<div class="dp-line">查驗內容: ' + esc(sh.project.item || "＿＿＿＿") + "</div>";
+    h += '<table class="dp-tbl"><thead><tr><th style="width:40px">#</th><th>設計／標準值</th><th>實際量測值</th></tr></thead><tbody>';
+    if (!sh.dataCols.length) h += '<tr><td colspan="3" class="muted-sm">（尚無查驗項目）</td></tr>';
+    sh.dataCols.forEach(function (c, i) {
+      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(c.std) + "</td><td>" + esc(actualText(sh, c)) + "</td></tr>";
+    });
+    h += "</tbody></table>";
+    h += '<div class="dp-line">上列項目報請監造單位查驗。</div>';
+    h += '<div class="dp-line">申請日期： ' + esc(rec.date || "＿＿＿＿") + "</div>";
+    h += '<div class="dp-line">工地主任(負責人)：' + esc(rec.insp || "＿＿＿＿") + "</div>";
+    h += '<div class="dp-line">此致</div>';
+    h += '<div class="dp-line">監造單位：' + esc(rec.sup || "＿＿＿＿") + "</div>";
+    h += "</div>";
+    return h;
+  }
+
+  function previewAttach(sh, rec) {
+    var h = '<div class="doc-prev">';
+    h += '<div class="dp-title">' + esc((sh.project.item || "") + "工程-" + (sh.project.name || "")) + "</div>";
+    h += '<table class="dp-tbl"><thead><tr><th style="width:70px">契約項次</th><th>項目及說明</th><th style="width:50px">單位</th>' +
+      '<th style="width:60px">查驗數量</th><th style="width:60px">監造覆核</th></tr></thead><tbody>';
+    h += "<tr><td>" + esc(rec && rec.no ? rec.no : "-") + "</td><td>" + esc(sh.project.item || "") + "</td><td></td><td></td><td></td></tr>";
+    sh.dataCols.forEach(function (c) {
+      var unit = "";
+      parseTmpl(c.tmpl).forEach(function (k) { if (k.t === "slot" && k.unit && !unit) unit = k.unit; });
+      h += "<tr><td>-</td><td>" + esc(c.std) + "</td><td>" + esc(unit) + "</td><td></td><td></td></tr>";
+    });
+    sh.mats.forEach(function (m) {
+      h += "<tr><td>-</td><td>" + esc(m.name) + "</td><td>" + esc(m.unit) + "</td><td>" + fmtNum(matTotal(m)) + "</td><td></td></tr>";
+    });
+    h += "</tbody></table>";
+    h += '<div class="dp-line" style="margin-top:10px">施工單位: 　　　　　　　　　　　　　　監造單位:</div>';
+    h += "</div>";
+    return h;
+  }
+
+  /* ---------- 產生 DOCX：查驗單 ---------- */
+  function buildInspectionDocx(sh, rec) {
+    var D = window.DocxKit, p = D.p, table = D.table, cell = D.cell, row = D.row;
+    var body = "";
+    /* 依 F-24-16 範本：條列式（一、二、三…），單頁 */
+    var L = 240; /* 行距 */
+    body += p("工程施工中請驗單(編號: " + (rec.no || "         ") + ")", { sz: 32, jc: "center", before: 0, after: 60, line: L });
+    body += p("一、工程名稱：" + (sh.project.name || ""), { sz: 24, jc: "both", line: L, ind: 'w:right="10" w:hanging="200"' });
+    body += p("二、施工項目與單元位置：", { sz: 24, jc: "both", line: L, ind: 'w:right="10" w:hanging="200"' });
+    body += p("(一) " + (sh.project.item || ""), { sz: 24, line: L, ind: 'w:left="960" w:hanging="480"' });
+    body += p("三、預定抽 (查)驗日期：" + (rec.date || ""), { sz: 24, jc: "both", line: L, ind: 'w:hanging="200"' });
+    body += p("四、請驗項目(應填樁號里程或尺寸長度)：", { sz: 24, jc: "both", line: L, ind: 'w:right="10" w:hanging="200"' });
+    body += p("(一) 查驗位置: " + (rec.no || ""), { sz: 24, line: L, ind: 'w:left="960" w:hanging="480"' });
+    body += p("(二) 查驗內容:" + (sh.project.item || ""), { sz: 24, line: L, ind: 'w:left="960" w:hanging="480"' });
+
+    if (sh.dataCols.length) {
+      var grid = [620, 4300, 4300];
+      var rows = [];
+      rows.push(row([
+        cell("#", { w: 620, jc: "center", sz: 20, b: true }),
+        cell("設計／標準值", { w: 4300, jc: "center", sz: 20, b: true }),
+        cell("實際量測值", { w: 4300, jc: "center", sz: 20, b: true })
+      ], { h: 280 }));
+      sh.dataCols.forEach(function (c, i) {
+        rows.push(row([
+          cell(String(i + 1), { w: 620, jc: "center", sz: 20 }),
+          cell(c.std || "", { w: 4300, sz: 20 }),
+          cell(actualText(sh, c), { w: 4300, sz: 20 })
+        ], { h: 260 }));
+      });
+      body += '<w:p><w:pPr><w:ind w:left="960"/><w:spacing w:before="40" w:after="40" w:line="200" w:lineRule="auto"/></w:pPr></w:p>';
+      body += table(grid, rows);
+    }
+
+    body += p("五、上列項目報請監造單位查驗。", { sz: 24, jc: "both", before: 60, line: L, ind: 'w:right="10" w:hanging="200"' });
+    body += p("申請日期： " + (rec.date || ""), { sz: 24, jc: "right", line: L, ind: 'w:right="10"' });
+    body += p("承包商：", { sz: 24, jc: "right", line: L, ind: 'w:right="10"' });
+    body += p("工地主任(負責人)：" + (rec.insp || ""), { sz: 24, jc: "right", line: L, ind: 'w:right="10"' });
+    body += p("此致", { sz: 28, jc: "both", line: L });
+    body += p("監造單位：" + (rec.sup || ""), { sz: 28, line: L });
+
+    return D.build({ body: body, title: "工程施工中請驗單" });
+  }
+
+  /* ---------- 產生 XLSX：查驗單附件 ---------- */
+  function buildAttachXlsx(sh, rec) {
+    var X = window.XlsxKit;
+    var rows = [];
+    var title = (sh.project.item || "") + "工程-" + (sh.project.name || "");
+    rows.push({ h: 21, cells: [{ v: title, s: 10 }, { s: 11 }, { s: 11 }, { s: 11 }, { s: 11 }] });
+    rows.push({
+      h: 19.5, cells: [
+        { v: "契約項次", s: 2 }, { v: "項目及說明", s: 3 }, { v: "單位", s: 2 },
+        { v: "查驗數量", s: 2 }, { v: "監造覆核", s: 3 }
+      ]
+    });
+    rows.push({
+      h: 45, cells: [
+        { v: rec && rec.no ? rec.no : "-", s: 9 },
+        { v: sh.project.item || "", s: 6 },
+        { s: 7 }, { s: 4 }, { s: 4 }
+      ]
+    });
+    sh.dataCols.forEach(function (c) {
+      var unit = "";
+      parseTmpl(c.tmpl).forEach(function (k) { if (k.t === "slot" && k.unit && !unit) unit = k.unit; });
+      rows.push({
+        h: 51.75, cells: [
+          { v: "-", s: 4 }, { v: c.std || "", s: 6 }, { v: unit, s: 7 }, { s: 4 }, { s: 4 }
+        ]
+      });
+    });
+    sh.mats.forEach(function (m) {
+      rows.push({
+        h: 51.75, cells: [
+          { v: "-", s: 4 }, { v: m.name || "", s: 6 }, { v: m.unit || "", s: 7 },
+          { v: fmtNum(matTotal(m)), s: 4, t: "n" }, { s: 4 }
+        ]
+      });
+    });
+    rows.push({ h: 16.5, cells: [{ v: "施工單位: ", s: 1 }, {}, { v: "監造單位:", s: 1 }] });
+
+    return X.build({
+      rows: rows,
+      merges: ["A1:E1"],
+      cols: [{ w: 10.5, s: 1 }, { w: 41.75, s: 5 }, { w: 9, s: 1 }, { w: 12, s: 1 }, { w: 13.625, s: 1 }],
+      sheetName: "工作表1",
+      title: title
+    });
+  }
+
+  /* ---------- 產生 DOCX：相片表 ---------- */
+  function dataUrlToBytes(dataUrl) {
+    var b64 = String(dataUrl).split(",")[1] || "";
+    var bin = atob(b64), n = bin.length, u8 = new Uint8Array(n);
+    for (var i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+  function buildPhotoDocx(sh) {
+    var D = window.DocxKit, p = D.p, table = D.table, cell = D.cell, row = D.row;
+    var body = "", images = [], imgIdx = 0;
+    var grid = [2136, 4947, 1417, 1956];
+
+    sh.photos.forEach(function (ph, pi) {
+      if (pi > 0) body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+      body += p(sh.project.name || "", { sz: 24, jc: "center", line: 360 });
+      body += p("照片記錄表", { sz: 24, jc: "center", line: 360 });
+
+      var rows = [];
+      rows.push(row([
+        cell("照片地點", { w: 2136, jc: "center", sz: 24 }),
+        cell(ph.place || "", { w: 4947, sz: 24 }),
+        cell("拍攝編號", { w: 1417, jc: "center", sz: 24 }),
+        cell(ph.no || String(pi + 1), { w: 1956, jc: "center", sz: 24 })
+      ]));
+      rows.push(row([
+        cell("拍攝項目", { w: 2136, jc: "center", sz: 24 }),
+        cell(ph.item || "", { w: 8320, span: 3, sz: 24 })
+      ]));
+      rows.push(row([
+        cell("日期", { w: 2136, jc: "center", sz: 24 }),
+        cell(ph.date || "", { w: 4947, sz: 24 }),
+        cell("說明", { w: 3373, span: 2, jc: "center", sz: 24 })
+      ]));
+
+      var imgs = ph.imgs.slice(0, 3);
+      for (var k = 0; k < 3; k++) {
+        var im = imgs[k];
+        var leftCell, rightCell;
+        if (im) {
+          imgIdx++;
+          var name = "image" + imgIdx + "." + (im.ext || "jpeg");
+          images.push({ name: name, data: dataUrlToBytes(im.dataUrl), ext: im.ext || "jpeg" });
+          leftCell = cell([D.praw(D.imageRun({ w: im.w, h: im.h }, "rIdImg" + images.length, imgIdx, 4300000, 2200000), { jc: "center" })],
+            { w: 7083, span: 2, jc: "center" });
+        } else {
+          leftCell = cell("", { w: 7083, span: 2 });
+        }
+        if (k === 0) rightCell = cell(ph.note || "", { w: 3373, span: 2, sz: 24 });
+        else rightCell = cell("", { w: 3373, span: 2 });
+        rows.push(row([leftCell, rightCell], { h: 3900 }));
+      }
+      body += table(grid, rows);
+      body += p("", { sz: 2, line: 20 });
+    });
+
+    if (!sh.photos.length) {
+      body += p(sh.project.name || "", { sz: 24, jc: "center", line: 360 });
+      body += p("照片記錄表", { sz: 24, jc: "center", line: 360 });
+      body += p("（尚無照片組）", { sz: 24, jc: "center" });
+    }
+
+    return D.build({ body: body, images: images, title: "照片記錄表" });
+  }
+
+  /* ---------- 下載 ---------- */
+  function download(bytes, filename, mime) {
+    var blob = new Blob([bytes], { type: mime });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function safeName(s) { return String(s || "表單").replace(/[\\/:*?"<>|]/g, "_").slice(0, 60); }
+
+  /* ---------- 圖片壓縮 ---------- */
+  function compressImage(file, maxDim, quality) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.width, h = img.height;
+          var sc = Math.min(1, maxDim / Math.max(w, h));
+          var cw = Math.round(w * sc), ch = Math.round(h * sc);
+          var cv = document.createElement("canvas");
+          cv.width = cw; cv.height = ch;
+          var ctx = cv.getContext("2d");
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          var dataUrl = cv.toDataURL("image/jpeg", quality);
+          resolve({ dataUrl: dataUrl, w: cw, h: ch, ext: "jpeg" });
+        };
+        img.onerror = function () { reject(new Error("圖片讀取失敗")); };
+        img.src = fr.result;
+      };
+      fr.onerror = function () { reject(new Error("檔案讀取失敗")); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  /* ---------- 事件：輸入 ---------- */
+  function onInput(e) {
+    var t = e.target;
+    var act = t.getAttribute && t.getAttribute("data-act");
+    if (!act) return;
+
+    /* 表單製作頁的欄位 */
+    if (act === "form-sheet") {
+      db.formSheetId = t.value;
+      var s0 = sheetById(t.value);
+      db.formRecordId = s0 && s0.records.length ? s0.records[0].id : null;
+      save(); render(); return;
+    }
+    if (act === "form-record") { db.formRecordId = t.value; save(); render(); return; }
+
+    var sh = activeSheet();
+    if (!sh) return;
+    var id = t.getAttribute("data-id");
+
+    if (act === "sheet-title") { sh.title = t.value; save(); renderNav(); return; }
+    if (act === "proj-name") { sh.project.name = t.value; save(); return; }
+    if (act === "proj-item") { sh.project.item = t.value; save(); renderNav(); return; }
+
+    if (act === "rec-date" || act === "rec-insp" || act === "rec-sup" || act === "rec-no") {
+      var r = sh.records.filter(function (x) { return x.id === id; })[0];
+      if (!r) return;
+      var k = act === "rec-date" ? "date" : act === "rec-insp" ? "insp" : act === "rec-sup" ? "sup" : "no";
+      r[k] = t.value; save(); return;
+    }
+    if (act === "mat-zone") {
+      var mz = sh.mats.filter(function (x) { return x.id === id; })[0];
+      if (mz) { mz.zone = t.value; save(); }
+      return;
+    }
+    /* 相片表欄位 */
+    if (act === "ph-place" || act === "ph-item" || act === "ph-date" || act === "ph-note") {
+      var ph = sh.photos.filter(function (x) { return x.id === id; })[0];
+      if (!ph) return;
+      var pk = act === "ph-place" ? "place" : act === "ph-item" ? "item" : act === "ph-date" ? "date" : "note";
+      ph[pk] = t.value; save(); return;
+    }
+
+    var col = sh.dataCols.filter(function (x) { return x.id === id; })[0];
+    if (!col) return;
+    if (act === "col-std") { col.std = t.value; save(); return; }
+    if (act === "col-calc") {
+      col.calc = t.value; save();
+      var outs = document.querySelector('[data-calc="' + id + '"]');
+      if (outs) {
+        var nr0 = rowCalc(sh, col);
+        if (nr0 && nr0.v !== undefined) { outs.className = "calc-out"; outs.innerHTML = "＝<b>" + fmtNum(nr0.v) + "</b>"; }
+        else if (nr0 && nr0.na) { outs.className = "calc-out na"; outs.innerHTML = "＝<b>—</b>"; }
+        else if (nr0 && nr0.err) { outs.className = "calc-out bad"; outs.innerHTML = "＝<b>" + esc(nr0.err) + "</b>"; }
+        else outs.parentNode.removeChild(outs);
+      }
+      return;
+    }
+    if (act === "col-tmpl") {
+      col.tmpl = t.value; save();
+      var pv = document.querySelector('[data-prev="' + id + '"]');
+      if (pv) pv.innerHTML = tmplPreview(col.tmpl);
+      return;
+    }
+    if (act === "slot") {
+      var key = t.getAttribute("data-slot"), vals = colVals(sh, col);
+      vals[key] = t.value; save();
+      var out = document.querySelector('[data-calc="' + id + '"]');
+      if (out) {
+        var nr = rowCalc(sh, col);
+        if (nr && nr.v !== undefined) out.innerHTML = "＝<b>" + fmtNum(nr.v) + "</b>";
+        else if (nr && nr.na) out.innerHTML = "＝<b>—</b>";
+      }
+      sh.dataCols.forEach(function (c) {
+        if (!c.calc || c.id === id) return;
+        var o2 = document.querySelector('[data-calc="' + c.id + '"]');
+        if (!o2) return;
+        var n2 = rowCalc(sh, c);
+        if (n2 && n2.v !== undefined) o2.innerHTML = "＝<b>" + fmtNum(n2.v) + "</b>";
+        else if (n2 && n2.na) o2.innerHTML = "＝<b>—</b>";
+      });
+      return;
+    }
+  }
+
+  /* 數量輸入（即時更新合計） */
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t.getAttribute || t.getAttribute("data-act") !== "mat-qty") return;
+    var sh = activeSheet();
+    if (!sh) return;
+    var mid = t.getAttribute("data-id"), eid = t.getAttribute("data-eid");
+    var m = sh.mats.filter(function (x) { return x.id === mid; })[0];
+    if (!m) return;
+    var arr = matEntries(m);
+    if (eid) {
+      var e2 = arr.filter(function (x) { return x.id === eid; })[0];
+      if (e2) e2.v = t.value;
+    } else {
+      var ne = { id: uid(), v: t.value };
+      arr.push(ne);
+      t.setAttribute("data-eid", ne.id);
+    }
+    save();
+    var el = document.querySelector('[data-tot="' + mid + '"]');
+    if (el) el.textContent = fmtNum(matTotal(m));
+    var sum = document.getElementById("matSum");
+    if (sum) sum.innerHTML = matSumHTML(sh);
+  });
+
+  /* ---------- 事件：點擊 ---------- */
+  var PILE_TPL = [
+    ["上D19◎12cm", "上D19；{cm}／{支}", ""],
+    ["下D19◎20cm", "下D19；{cm}／{支}", ""],
+    ["深度L=21.55m", "深度＝{m}", ""],
+    ["主筋搭接Ld=1m", "主筋搭接Ld＝{m}", ""],
+    ["銲道≧4.5cm，三處", "銲道＝{cm}，{處}", ""],
+    ["箍筋搭接Ld=60cm", "箍筋搭接Ld＝{cm}", ""],
+    ["兩處焊道≧10cm", "焊道＝{cm}，{處}", ""],
+    ["儀器高：EL", "EL＝{m}", ""],
+    ["垂直度≦1/100", "垂直度≦1/100　{}", ""],
+    ["鋼筋頂EL1.2", "EL：{m}", "=r8-r3+0.1"],
+    ["D≧60cm", "D＝{cm}", ""]
+  ];
+
+  function onClick(e) {
+    var t = e.target.closest ? e.target.closest("[data-act]") : null;
+    if (!t) return;
+    var act = t.getAttribute("data-act"), id = t.getAttribute("data-id");
+    var sh = activeSheet();
+
+    if (act === "page") {
+      e.preventDefault();
+      db.page = t.getAttribute("data-page") || "sheet";
+      save(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); return;
+    }
+    if (act === "goto-forms") {
+      if (sh) { db.formSheetId = sh.id; db.formRecordId = sh.records.length ? sh.records[0].id : null; }
+      db.page = "forms"; save(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); return;
+    }
+    if (act === "nav") {
+      e.preventDefault();
+      db.activeId = id; db.page = "sheet"; save(); render();
+      window.scrollTo({ top: 0, behavior: "smooth" }); return;
+    }
+    if (act === "sheet-new") {
+      var s = normSheet({ id: uid(), title: "新查驗紀錄表", locked: false, project: { name: "", item: "" }, records: [], dataCols: [], mats: [], photos: [], dataVals: {} });
+      db.sheets.push(s); db.activeId = s.id; db.page = "sheet"; save(); render();
+      toast("已建立新的查驗紀錄表"); return;
+    }
+
+    /* 人員名單 */
+    if (act === "ppl-add") {
+      var kind = t.getAttribute("data-kind");
+      var inp = $(kind === "insp" ? "pplInsp" : "pplSup");
+      var nm = inp ? String(inp.value || "").trim() : "";
+      if (!nm) { toast("請輸入姓名", "bad"); if (inp) inp.focus(); return; }
+      var arr = kind === "insp" ? db.people.insp : db.people.sup;
+      if (arr.indexOf(nm) >= 0) { toast("名單已有「" + nm + "」", "bad"); return; }
+      arr.push(nm); save(); render(); toast("已加入「" + nm + "」"); return;
+    }
+    if (act === "ppl-del") {
+      var k2 = t.getAttribute("data-kind"), ix = parseInt(t.getAttribute("data-idx"), 10);
+      var a2 = k2 === "insp" ? db.people.insp : db.people.sup;
+      if (ix >= 0 && ix < a2.length) a2.splice(ix, 1);
+      save(); render(); return;
+    }
+    if (act === "ppl-lock") {
+      if (!db.peopleLocked) {
+        if (!db.people.insp.length && !db.people.sup.length) { toast("請先輸入人員名單", "bad"); return; }
+        if (!confirm("固定後人員名單不可再增減，查驗紀錄只能從下拉選單挑選。確定固定？")) return;
+      }
+      db.peopleLocked = !db.peopleLocked; save(); render();
+      toast(db.peopleLocked ? "人員名單已固定，已變成下拉選單" : "已解除固定，可再修改名單"); return;
+    }
+
+    /* 料區 */
+    if (act === "zone-add") {
+      var zi = $("zoneName"), zn = zi ? String(zi.value || "").trim() : "";
+      if (!zn) { toast("請輸入料區名稱", "bad"); if (zi) zi.focus(); return; }
+      if (db.zones.indexOf(zn) >= 0) { toast("料區已有「" + zn + "」", "bad"); return; }
+      db.zones.push(zn); save(); render(); toast("已加入料區「" + zn + "」"); return;
+    }
+    if (act === "zone-del") {
+      var zx = parseInt(t.getAttribute("data-idx"), 10);
+      if (zx >= 0 && zx < db.zones.length) db.zones.splice(zx, 1);
+      save(); render(); return;
+    }
+    if (act === "zone-lock") {
+      if (!db.zonesLocked) {
+        if (!db.zones.length) { toast("請先設定料區名稱", "bad"); return; }
+        if (!confirm("固定後料區不可再增減，材料表只能從下拉選單挑選。確定固定？")) return;
+      }
+      db.zonesLocked = !db.zonesLocked; save(); render();
+      toast(db.zonesLocked ? "料區已固定，已變成下拉選單" : "已解除固定，可再修改料區"); return;
+    }
+
+    if (!sh) return;
+
+    if (act === "lock") {
+      sh.locked = !sh.locked; save(); render();
+      toast(sh.locked ? "已固定，開始填寫實際量測值、查驗紀錄與材料數量" : "已解除固定，可再修改欄位"); return;
+    }
+    if (act === "rec-add") {
+      sh.records.push({ id: uid(), date: todayISO(), insp: "", sup: "", no: "" });
+      save(); render(); return;
+    }
+    if (act === "rec-del") {
+      sh.records = sh.records.filter(function (x) { return x.id !== id; });
+      save(); render(); return;
+    }
+    if (act === "col-add") {
+      var st = (($("colStd") || {}).value || "").trim();
+      var tp = (($("colTmpl") || {}).value || "").trim() || "{}";
+      var cl = (($("colCalc") || {}).value || "").trim();
+      if (!st && tp === "{}") { toast("請填寫設計／標準值", "bad"); if ($("colStd")) $("colStd").focus(); return; }
+      sh.dataCols.push({ id: uid(), std: st, tmpl: tp, calc: cl });
+      save(); render(); return;
+    }
+    if (act === "tmpl-pile") {
+      if (sh.dataCols.length && !confirm("會把這 11 項範本加在現有 " + sh.dataCols.length + " 項之後，確定？")) return;
+      PILE_TPL.forEach(function (r) { sh.dataCols.push({ id: uid(), std: r[0], tmpl: r[1], calc: r[2] }); });
+      save(); render(); toast("已套用預壘樁範本 11 項"); return;
+    }
+    if (act === "col-del") {
+      if (!confirm("確定移除這項查驗項目？已填的實際量測值也會一併刪除。")) return;
+      sh.dataCols = sh.dataCols.filter(function (x) { return x.id !== id; });
+      delete sh.dataVals[id]; save(); render(); return;
+    }
+    if (act === "mat-add") {
+      var mn = ($("matName") || {}).value || "", mu = ($("matUnit") || {}).value || "";
+      if (!mn.trim()) { toast("請填寫材料名稱", "bad"); if ($("matName")) $("matName").focus(); return; }
+      sh.mats.push({ id: uid(), name: mn.trim(), unit: mu.trim(), zone: "", entries: [] });
+      save(); render(); toast("已新增材料表「" + mn.trim() + "」"); return;
+    }
+    if (act === "mat-del") {
+      if (!confirm("確定移除這張材料表？已填的數量也會一併刪除。")) return;
+      sh.mats = sh.mats.filter(function (x) { return x.id !== id; });
+      save(); render(); return;
+    }
+    if (act === "mat-qty-add") {
+      var mm = sh.mats.filter(function (x) { return x.id === id; })[0];
+      if (!mm) return;
+      matEntries(mm).push({ id: uid(), v: "" });
+      save(); render();
+      var all = document.querySelectorAll('[data-act="mat-qty"][data-id="' + id + '"]');
+      if (all.length) all[all.length - 1].focus();
+      return;
+    }
+    if (act === "mat-qty-del") {
+      var eid2 = t.getAttribute("data-eid");
+      var mm2 = sh.mats.filter(function (x) { return x.id === id; })[0];
+      if (!mm2) return;
+      mm2.entries = matEntries(mm2).filter(function (x) { return x.id !== eid2; });
+      save(); render(); return;
+    }
+    if (act === "sheet-del") {
+      if (!confirm("確定刪除「" + (sh.title || "未命名") + "」這張查驗紀錄表？\n它的查驗資料與材料管控也會一併刪除。")) return;
+      db.sheets = db.sheets.filter(function (x) { return x.id !== sh.id; });
+      db.activeId = db.sheets.length ? db.sheets[0].id : null;
+      if (db.formSheetId === sh.id) { db.formSheetId = db.activeId; db.formRecordId = null; }
+      save(); render(); toast("已刪除"); return;
+    }
+    if (act === "print") { window.print(); return; }
+
+    /* 相片表 */
+    if (act === "ph-add") {
+      var place = ($("phPlace") || {}).value || "";
+      var item = ($("phItem") || {}).value || "";
+      var date = ($("phDate") || {}).value || todayISO();
+      var note = ($("phNote") || {}).value || "";
+      if (!place.trim() && !item.trim()) { toast("請至少填寫照片地點或拍攝項目", "bad"); return; }
+      sh.photos.push({ id: uid(), place: place.trim(), item: item.trim(), date: date, note: note.trim(), imgs: [] });
+      save(); render(); toast("已新增一組照片"); return;
+    }
+    if (act === "ph-del") {
+      if (!confirm("確定移除這組照片？")) return;
+      sh.photos = sh.photos.filter(function (x) { return x.id !== id; });
+      save(); render(); return;
+    }
+    if (act === "ph-img-del") {
+      var p0 = sh.photos.filter(function (x) { return x.id === id; })[0];
+      if (!p0) return;
+      var j = parseInt(t.getAttribute("data-idx"), 10);
+      if (j >= 0 && j < p0.imgs.length) p0.imgs.splice(j, 1);
+      save(); render(); return;
+    }
+
+    /* 下載 */
+    if (act === "dl-insp") {
+      var rec1 = formRecord(sh);
+      if (!rec1) { toast("此表尚無逐筆查驗紀錄", "bad"); return; }
+      try {
+        var b1 = buildInspectionDocx(sh, rec1);
+        download(b1, "查驗單_" + safeName(rec1.no || sh.project.item) + ".docx",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        toast("已產生查驗單");
+      } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      return;
+    }
+    if (act === "dl-attach") {
+      var rec2 = formRecord(sh);
+      try {
+        var b2 = buildAttachXlsx(sh, rec2);
+        download(b2, "查驗單附件_" + safeName(sh.project.item) + ".xlsx",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        toast("已產生查驗單附件");
+      } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      return;
+    }
+    if (act === "dl-photo") {
+      if (!sh.photos.length) { toast("尚無照片組", "bad"); return; }
+      try {
+        var b3 = buildPhotoDocx(sh);
+        download(b3, "查驗相片表_" + safeName(sh.project.item) + ".docx",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        toast("已產生相片表");
+      } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      return;
+    }
+  }
+
+  /* 照片上傳 */
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t.getAttribute || t.getAttribute("data-act") !== "ph-img-add") return;
+    var sh = activeSheet();
+    if (!sh) return;
+    var id = t.getAttribute("data-id");
+    var p = sh.photos.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    var files = Array.prototype.slice.call(t.files || []);
+    if (!files.length) return;
+    var room = 3 - p.imgs.length;
+    files = files.slice(0, room);
+    Promise.all(files.map(function (f) { return compressImage(f, 1000, 0.72); }))
+      .then(function (res) {
+        res.forEach(function (r) { if (p.imgs.length < 3) p.imgs.push(r); });
+        save(); render();
+        toast("已加入 " + res.length + " 張照片");
+      })
+      .catch(function (err) { toast("照片處理失敗：" + err.message, "bad"); });
+    t.value = "";
+  });
+
+  /* ---------- 匯出 / 匯入 ---------- */
+  function exportJSON() {
+    var blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "查驗助手v2_備份_" + todayISO() + ".json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast("已匯出備份");
+  }
+  function importJSON(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var obj = JSON.parse(fr.result);
+        if (!obj || !Array.isArray(obj.sheets)) throw new Error("格式不符");
+        if (!confirm("匯入會覆蓋目前所有資料（共 " + db.sheets.length + " 張表），確定？")) return;
+        if (!obj.people || typeof obj.people !== "object") obj.people = { insp: [], sup: [] };
+        if (!Array.isArray(obj.people.insp)) obj.people.insp = [];
+        if (!Array.isArray(obj.people.sup)) obj.people.sup = [];
+        if (typeof obj.peopleLocked !== "boolean") obj.peopleLocked = false;
+        if (!Array.isArray(obj.zones)) obj.zones = [];
+        if (typeof obj.zonesLocked !== "boolean") obj.zonesLocked = false;
+        if (obj.page !== "forms") obj.page = "sheet";
+        obj.sheets.forEach(normSheet);
+        db = obj;
+        if (!db.activeId && db.sheets.length) db.activeId = db.sheets[0].id;
+        save(); render(); toast("已匯入 " + db.sheets.length + " 張表");
+      } catch (err) { toast("匯入失敗：" + err.message, "bad"); }
+    };
+    fr.readAsText(file);
+  }
+
+  /* ---------- 初始化 ---------- */
+  document.addEventListener("input", onInput);
+  document.addEventListener("change", onInput);
+  document.addEventListener("click", onClick);
+  $("expBtn").addEventListener("click", exportJSON);
+  $("impBtn").addEventListener("click", function () { $("impFile").click(); });
+  $("impFile").addEventListener("change", function (e) {
+    if (e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
+    e.target.value = "";
+  });
+
+  render();
+})();

@@ -1,1 +1,1 @@
-__APPJS__
+{"detail":"Forbidden"}

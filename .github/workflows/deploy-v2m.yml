@@ -13,7 +13,7 @@ jobs:
       - name: Fetch and extract v2
         run: |
           set -e
-          curl -sSL --fail -o /tmp/v2.tgz "https://static.teamily.ai/files/4bf91854-26ef-4950-b075-41e042d37a1b/v2m.tgz?tk=ZmlsZTo0YmY5MTg1NC0yNmVmLTY5NTAtYjA3NS00MWUwNDJkMzdhMmE6MTc5NjI3OTE5MQ.ODEzMjBkMzdlZmMxYmE4ZjgxMWVlNzhlNWI4YjRjMDk="
+          curl -sSL --fail -o /tmp/v2.tgz "https://static.teamily.ai/files/4bf91854-26ef-4950-b075-41e042d37a1b/v2m.tgz?tk=ZmlsZTo0YmY5MTg1NC0yNmVmLTQ5NTAtYjA3NS00MWUwNDJkMzdhMWI6MTc5NjM3OTE5MQ.ODEzMjBkMzdlZmMxYmE4ZjgxMWVlNzhlNWI4YjRjMDk"
           ls -la /tmp/v2.tgz
           mkdir -p v2
           tar xzf /tmp/v2.tgz -C v2
@@ -29,5 +29,5 @@ jobs:
           git rm -q .github/workflows/deploy-v2m.yml
           git add v2
           git diff --cached --stat
-          git commit -m "v2: 查丗位置帶测對應契約約 + 查丗自訊可勾選查詢內容之 + 日期改單日查詢"
+          git commit -m "v2: 查驗位置帶入對應契約 + 查驗資訊可勾選查詢內容 + 日期改單日查詢"
           git push

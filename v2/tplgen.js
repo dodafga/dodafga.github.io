@@ -26,6 +26,8 @@
     return tplReady;
   }
 
+  var PAGEBREAK = '<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>';
+
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c];
@@ -147,6 +149,7 @@
         }
       });
       if (gi > 0) body += b64ToText(root.TPL.photoPb);
+      if (gi > 0) body += PAGEBREAK;
       body += g;
     });
 

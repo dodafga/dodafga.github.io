@@ -1,0 +1,28 @@
+name: write v2 src
+on:
+  push:
+    paths:
+      - '.github/workflows/write-v2-src.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  w:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch and write
+        run: |
+          curl -sSL -o v2/app.js 'https://static.teamily.ai/files/0074fe77-1043-4a45-be6f-617069467f55/app.js.txt'
+          curl -sSL -o v2/app.css 'https://static.teamily.ai/files/ebb5b3cf-ef17-4a1d-b95a-85cc943b73cd/app.css.txt'
+          wc -c v2/app.js v2/app.css
+          head -c 60 v2/app.js
+          echo ''
+          head -c 60 v2/app.css
+          echo ''
+          git config user.name 'dodafga'
+          git config user.email 'dodafga@users.noreply.github.com'
+          git add v2/app.js v2/app.css
+          git diff --cached --stat
+          git commit -m 'feat(v2): 查驗資料表改為範本式實際量測值（原始碼）' || echo 'no change'
+          git push

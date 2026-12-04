@@ -1,0 +1,29 @@
+name: deploy-v2
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-v2.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract v2
+        run: |
+          curl -sSL -o /tmp/v2.tgz "https://static.teamily.ai/files/72063081-8dbe-4e49-ba19-01397243ac10/v2.tgz?tk=ZmlsZTo3MjA2MzA4MS04ZGJlLTRlNDktYmExOS0wMTM5NzI0M2FjMTA6MTc5NjM2NTMzNg.YjgyNWRkNzRmNWFkNTA5M2Y4MGNjMDY3M2E4ODgwZDk"
+          ls -la /tmp/v2.tgz
+          mkdir -p v2
+          tar xzf /tmp/v2.tgz -C v2
+          ls -la v2
+          sha256sum v2/*
+      - name: Commit and self-clean
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@local"
+          git rm -q .github/workflows/deploy-v2.yml
+          git add v2
+          git diff --cached --stat
+          git commit -m "feat(v2): 紀錄表為主頁 + 表單製作（查驗單/附件/相片表）"
+          git push

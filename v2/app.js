@@ -619,162 +619,6 @@
     h += "</div>";
     return h;
   }
-
-  /* ---------- 產生 DOCX：查驗單 ---------- */
-  function buildInspectionDocx(sh, rec) {
-    var D = window.DocxKit, p = D.p, table = D.table, cell = D.cell, row = D.row;
-    var body = "";
-    /* 依 F-24-16 範本：條列式（一、二、三…），單頁 */
-    var L = 240; /* 行距 */
-    body += p("工程施工中請驗單(編號: " + (rec.no || "         ") + ")", { sz: 32, jc: "center", before: 0, after: 60, line: L });
-    body += p("一、工程名稱：" + (sh.project.name || ""), { sz: 24, jc: "both", line: L, ind: 'w:right="10" w:hanging="200"' });
-    body += p("二、施工項目與單元位置：", { sz: 24, jc: "both", line: L, ind: 'w:right="10" w:hanging="200"' });
-    body += p("(一) " + (sh.project.item || ""), { sz: 24, line: L, ind: 'w:left="960" w:hanging="480"' });
-    body += p("三、預定抽 (查)驗日期：" + (rec.date || ""), { sz: 24, jc: "both", line: L, ind: 'w:hanging="200"' });
-    body += p("四、請驗項目(應填樁號里程或尺寸長度)：", { sz: 24, jc: "both", line: L, ind: 'w:right="10" w:hanging="200"' });
-    body += p("(一) 查驗位置: " + (rec.no || ""), { sz: 24, line: L, ind: 'w:left="960" w:hanging="480"' });
-    body += p("(二) 查驗內容:" + (sh.project.item || ""), { sz: 24, line: L, ind: 'w:left="960" w:hanging="480"' });
-
-    if (sh.dataCols.length) {
-      var grid = [620, 4300, 4300];
-      var rows = [];
-      rows.push(row([
-        cell("#", { w: 620, jc: "center", sz: 20, b: true }),
-        cell("設計／標準值", { w: 4300, jc: "center", sz: 20, b: true }),
-        cell("實際量測值", { w: 4300, jc: "center", sz: 20, b: true })
-      ], { h: 280 }));
-      sh.dataCols.forEach(function (c, i) {
-        rows.push(row([
-          cell(String(i + 1), { w: 620, jc: "center", sz: 20 }),
-          cell(c.std || "", { w: 4300, sz: 20 }),
-          cell(actualText(sh, c), { w: 4300, sz: 20 })
-        ], { h: 260 }));
-      });
-      body += '<w:p><w:pPr><w:ind w:left="960"/><w:spacing w:before="40" w:after="40" w:line="200" w:lineRule="auto"/></w:pPr></w:p>';
-      body += table(grid, rows);
-    }
-
-    body += p("五、上列項目報請監造單位查驗。", { sz: 24, jc: "both", before: 60, line: L, ind: 'w:right="10" w:hanging="200"' });
-    body += p("申請日期： " + (rec.date || ""), { sz: 24, jc: "right", line: L, ind: 'w:right="10"' });
-    body += p("承包商：", { sz: 24, jc: "right", line: L, ind: 'w:right="10"' });
-    body += p("工地主任(負責人)：" + (rec.insp || ""), { sz: 24, jc: "right", line: L, ind: 'w:right="10"' });
-    body += p("此致", { sz: 28, jc: "both", line: L });
-    body += p("監造單位：" + (rec.sup || ""), { sz: 28, line: L });
-
-    return D.build({ body: body, title: "工程施工中請驗單" });
-  }
-
-  /* ---------- 產生 XLSX：查驗單附件 ---------- */
-  function buildAttachXlsx(sh, rec) {
-    var X = window.XlsxKit;
-    var rows = [];
-    var title = (sh.project.item || "") + "工程-" + (sh.project.name || "");
-    rows.push({ h: 21, cells: [{ v: title, s: 10 }, { s: 11 }, { s: 11 }, { s: 11 }, { s: 11 }] });
-    rows.push({
-      h: 19.5, cells: [
-        { v: "契約項次", s: 2 }, { v: "項目及說明", s: 3 }, { v: "單位", s: 2 },
-        { v: "查驗數量", s: 2 }, { v: "監造覆核", s: 3 }
-      ]
-    });
-    rows.push({
-      h: 45, cells: [
-        { v: rec && rec.no ? rec.no : "-", s: 9 },
-        { v: sh.project.item || "", s: 6 },
-        { s: 7 }, { s: 4 }, { s: 4 }
-      ]
-    });
-    sh.dataCols.forEach(function (c) {
-      var unit = "";
-      parseTmpl(c.tmpl).forEach(function (k) { if (k.t === "slot" && k.unit && !unit) unit = k.unit; });
-      rows.push({
-        h: 51.75, cells: [
-          { v: "-", s: 4 }, { v: c.std || "", s: 6 }, { v: unit, s: 7 }, { s: 4 }, { s: 4 }
-        ]
-      });
-    });
-    sh.mats.forEach(function (m) {
-      rows.push({
-        h: 51.75, cells: [
-          { v: "-", s: 4 }, { v: m.name || "", s: 6 }, { v: m.unit || "", s: 7 },
-          { v: fmtNum(matTotal(m)), s: 4, t: "n" }, { s: 4 }
-        ]
-      });
-    });
-    rows.push({ h: 16.5, cells: [{ v: "施工單位: ", s: 1 }, {}, { v: "監造單位:", s: 1 }] });
-
-    return X.build({
-      rows: rows,
-      merges: ["A1:E1"],
-      cols: [{ w: 10.5, s: 1 }, { w: 41.75, s: 5 }, { w: 9, s: 1 }, { w: 12, s: 1 }, { w: 13.625, s: 1 }],
-      sheetName: "工作表1",
-      title: title
-    });
-  }
-
-  /* ---------- 產生 DOCX：相片表 ---------- */
-  function dataUrlToBytes(dataUrl) {
-    var b64 = String(dataUrl).split(",")[1] || "";
-    var bin = atob(b64), n = bin.length, u8 = new Uint8Array(n);
-    for (var i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
-    return u8;
-  }
-  function buildPhotoDocx(sh) {
-    var D = window.DocxKit, p = D.p, table = D.table, cell = D.cell, row = D.row;
-    var body = "", images = [], imgIdx = 0;
-    var grid = [2136, 4947, 1417, 1956];
-
-    sh.photos.forEach(function (ph, pi) {
-      if (pi > 0) body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-      body += p(sh.project.name || "", { sz: 24, jc: "center", line: 360 });
-      body += p("照片記錄表", { sz: 24, jc: "center", line: 360 });
-
-      var rows = [];
-      rows.push(row([
-        cell("照片地點", { w: 2136, jc: "center", sz: 24 }),
-        cell(ph.place || "", { w: 4947, sz: 24 }),
-        cell("拍攝編號", { w: 1417, jc: "center", sz: 24 }),
-        cell(ph.no || String(pi + 1), { w: 1956, jc: "center", sz: 24 })
-      ]));
-      rows.push(row([
-        cell("拍攝項目", { w: 2136, jc: "center", sz: 24 }),
-        cell(ph.item || "", { w: 8320, span: 3, sz: 24 })
-      ]));
-      rows.push(row([
-        cell("日期", { w: 2136, jc: "center", sz: 24 }),
-        cell(ph.date || "", { w: 4947, sz: 24 }),
-        cell("說明", { w: 3373, span: 2, jc: "center", sz: 24 })
-      ]));
-
-      var imgs = ph.imgs.slice(0, 3);
-      for (var k = 0; k < 3; k++) {
-        var im = imgs[k];
-        var leftCell, rightCell;
-        if (im) {
-          imgIdx++;
-          var name = "image" + imgIdx + "." + (im.ext || "jpeg");
-          images.push({ name: name, data: dataUrlToBytes(im.dataUrl), ext: im.ext || "jpeg" });
-          leftCell = cell([D.praw(D.imageRun({ w: im.w, h: im.h }, "rIdImg" + images.length, imgIdx, 4300000, 2200000), { jc: "center" })],
-            { w: 7083, span: 2, jc: "center" });
-        } else {
-          leftCell = cell("", { w: 7083, span: 2 });
-        }
-        if (k === 0) rightCell = cell(ph.note || "", { w: 3373, span: 2, sz: 24 });
-        else rightCell = cell("", { w: 3373, span: 2 });
-        rows.push(row([leftCell, rightCell], { h: 3900 }));
-      }
-      body += table(grid, rows);
-      body += p("", { sz: 2, line: 20 });
-    });
-
-    if (!sh.photos.length) {
-      body += p(sh.project.name || "", { sz: 24, jc: "center", line: 360 });
-      body += p("照片記錄表", { sz: 24, jc: "center", line: 360 });
-      body += p("（尚無照片組）", { sz: 24, jc: "center" });
-    }
-
-    return D.build({ body: body, images: images, title: "照片記錄表" });
-  }
-
   /* ---------- 下載 ---------- */
   function download(bytes, filename, mime) {
     var blob = new Blob([bytes], { type: mime });
@@ -1104,32 +948,38 @@
     if (act === "dl-insp") {
       var rec1 = formRecord(sh);
       if (!rec1) { toast("此表尚無逐筆查驗紀錄", "bad"); return; }
-      try {
-        var b1 = buildInspectionDocx(sh, rec1);
-        download(b1, "查驗單_" + safeName(rec1.no || sh.project.item) + ".docx",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-        toast("已產生查驗單");
-      } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      (async function () {
+        try {
+          var b1 = await window.TPLGen.insp(sh, rec1);
+          download(b1, "查驗單_" + safeName(rec1.no || sh.project.item) + ".docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+          toast("已產生查驗單");
+        } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      })();
       return;
     }
     if (act === "dl-attach") {
       var rec2 = formRecord(sh);
-      try {
-        var b2 = buildAttachXlsx(sh, rec2);
-        download(b2, "查驗單附件_" + safeName(sh.project.item) + ".xlsx",
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        toast("已產生查驗單附件");
-      } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      (async function () {
+        try {
+          var b2 = await window.TPLGen.att(sh, rec2);
+          download(b2, "查驗單附件_" + safeName(sh.project.item) + ".xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+          toast("已產生查驗單附件");
+        } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      })();
       return;
     }
     if (act === "dl-photo") {
       if (!sh.photos.length) { toast("尚無照片組", "bad"); return; }
-      try {
-        var b3 = buildPhotoDocx(sh);
-        download(b3, "查驗相片表_" + safeName(sh.project.item) + ".docx",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-        toast("已產生相片表");
-      } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      (async function () {
+        try {
+          var b3 = await window.TPLGen.photo(sh);
+          download(b3, "查驗相片表_" + safeName(sh.project.item) + ".docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+          toast("已產生相片表");
+        } catch (err) { toast("產生失敗：" + err.message, "bad"); }
+      })();
       return;
     }
   }
@@ -1188,6 +1038,14 @@
       } catch (err) { toast("匯入失敗：" + err.message, "bad"); }
     };
     fr.readAsText(file);
+  }
+
+  /* ---------- 表單產生器（以範本為底） ---------- */
+  if (window.TPLGen && window.TPLGen.setCtx) {
+    window.TPLGen.setCtx({
+      parseTmpl: parseTmpl, numOf: numOf, fmtNum: fmtNum,
+      matTotal: matTotal, actualText: actualText
+    });
   }
 
   /* ---------- 初始化 ---------- */

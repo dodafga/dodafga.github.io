@@ -19,6 +19,12 @@
     return isFinite(n) ? n : NaN;
   }
   function fmtNum(n) { return isFinite(n) ? String(Math.round(n * 1e3) / 1e3) : "0"; }
+  /* 日期 → 民國年格式（例：115年12月1日） */
+  function fmtTw(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "").trim());
+    if (!m) return String(iso || "");
+    return (+m[1] - 1911) + "年" + (+m[2]) + "月" + (+m[3]) + "日";
+  }
 
   var toastEl = null, toastT = null;
   function toast(msg, kind) {
@@ -100,7 +106,9 @@
       v: 5, activeId: null, page: "sheet", sheets: [],
       people: { insp: [], sup: [] }, peopleLocked: false,
       zones: [], zonesLocked: false,
-      formSheetId: null, formRecordId: null
+      formSheetId: null, formRecordId: null,
+      infoQuery: { mode: "date", kw: "", from: "", to: "" },
+      infoSel: null
     };
   }
   function load() {
@@ -115,7 +123,8 @@
       if (typeof d.peopleLocked !== "boolean") d.peopleLocked = false;
       if (!Array.isArray(d.zones)) d.zones = [];
       if (typeof d.zonesLocked !== "boolean") d.zonesLocked = false;
-      if (d.page !== "forms") d.page = "sheet";
+      if (d.page !== "forms" && d.page !== "info") d.page = "sheet";
+      if (!d.infoQuery || typeof d.infoQuery !== "object") d.infoQuery = { mode: "date", kw: "", from: "", to: "" };
       d.sheets.forEach(normSheet);
       return d;
     } catch (e) { return blankDB(); }
@@ -193,6 +202,7 @@
     var nav = $("sheetNav"), h = "";
     h += '<a class="navchip page' + (db.page === "sheet" ? " on" : "") + '" href="#" data-act="page" data-page="sheet">📋 查驗紀錄表</a>';
     h += '<a class="navchip page' + (db.page === "forms" ? " on" : "") + '" href="#" data-act="page" data-page="forms">🖨 表單製作</a>';
+    h += '<a class="navchip page' + (db.page === "info" ? " on" : "") + '" href="#" data-act="page" data-page="info">🔍 查驗資訊</a>';
     h += '<span class="navsep"></span>';
     if (db.page === "sheet") {
       db.sheets.forEach(function (s) {
@@ -209,6 +219,7 @@
     renderNav();
     var main = $("main");
     if (db.page === "forms") { main.innerHTML = renderForms(); return; }
+    if (db.page === "info") { main.innerHTML = renderInfo(); return; }
     var sh = activeSheet();
     if (!sh) {
       main.innerHTML = '<section class="card empty-card"><div class="empty-ico">📋</div>' +
@@ -576,26 +587,184 @@
     return h;
   }
 
+  /* ---------- 查驗資訊（查詢） ---------- */
+  function infoMatches(sh, r) {
+    var q = db.infoQuery || {};
+    if (q.mode === "no") {
+      var kw = String(q.kw || "").trim();
+      if (!kw) return true;
+      var hay = [r.no, sh.project.item, sh.project.name, r.insp, r.sup, sh.title].join(" ");
+      return hay.toLowerCase().indexOf(kw.toLowerCase()) >= 0;
+    }
+    /* 日期模式 */
+    var d = String(r.date || "");
+    if (!d) return false;
+    if (q.from && d < q.from) return false;
+    if (q.to && d > q.to) return false;
+    if (!q.from && !q.to) return true;
+    return true;
+  }
+
+  function infoRows() {
+    var out = [];
+    db.sheets.forEach(function (sh) {
+      (sh.records || []).forEach(function (r) {
+        if (infoMatches(sh, r)) out.push({ sh: sh, rec: r });
+      });
+    });
+    out.sort(function (a, b) {
+      var x = a.rec.date || "", y = b.rec.date || "";
+      if (x !== y) return x < y ? 1 : -1;
+      return String(a.rec.no || "").localeCompare(String(b.rec.no || ""));
+    });
+    return out;
+  }
+
+  function renderInfo() {
+    var q = db.infoQuery || (db.infoQuery = { mode: "date", kw: "", from: "", to: "" });
+    var rows = infoRows();
+    var h = "";
+
+    h += '<section class="card"><div class="card-h"><div class="card-h-main">';
+    h += '<div class="subcard-t" style="font-size:17px">🔍 查驗資訊</div>';
+    h += '<div class="hint">以「日期」或「編號」查詢所有查驗紀錄表的紀錄。查驗紀錄表只用來新增／修改／刪除，查詢請在這裡。</div>';
+    h += '</div><div class="badge">' + rows.length + ' 筆</div></div><div class="card-b">';
+
+    /* 查詢條件 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">查詢條件</div><div class="spacer"></div>';
+    h += '<button type="button" class="btn ghost sm" data-act="info-clear">清除條件</button></div>';
+    h += '<div class="opt-add" style="margin-bottom:10px">';
+    h += '<button type="button" class="btn ' + (q.mode === "date" ? "primary" : "ghost") + ' sm" data-act="info-mode" data-mode="date">📅 以日期查詢</button>';
+    h += '<button type="button" class="btn ' + (q.mode === "no" ? "primary" : "ghost") + ' sm" data-act="info-mode" data-mode="no">🔢 以編號查詢</button>';
+    h += '</div>';
+
+    if (q.mode === "no") {
+      h += '<div class="opt-add"><input type="text" id="infoKw" data-act="info-kw" value="' + esc(q.kw || "") +
+        '" placeholder="輸入編號關鍵字（也可查工項、工程名稱、人員）" style="max-width:420px">';
+      h += '<button type="button" class="btn sm" data-act="info-run">查詢</button></div>';
+    } else {
+      h += '<div class="opt-add">';
+      h += '<label class="proj-fld" style="max-width:200px"><span>起日</span><input class="cell-input" type="date" data-act="info-from" value="' + esc(q.from || "") + '"></label>';
+      h += '<label class="proj-fld" style="max-width:200px"><span>迄日</span><input class="cell-input" type="date" data-act="info-to" value="' + esc(q.to || "") + '"></label>';
+      h += '<button type="button" class="btn sm" data-act="info-today">今天</button>';
+      h += '<button type="button" class="btn sm" data-act="info-month">本月</button>';
+      h += '</div>';
+      h += '<div class="muted-sm" style="margin-top:7px">起日、迄日可只填一個；都不填則列出全部紀錄。</div>';
+    }
+    h += '</div>';
+
+    /* 結果 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">查詢結果</div><div class="spacer"></div>' +
+      '<div class="badge sm">' + rows.length + ' 筆</div></div>';
+
+    if (!rows.length) {
+      h += '<div class="tbl-empty boxed">查無符合條件的查驗紀錄。</div>';
+    } else {
+      h += '<div class="tbl-scroll"><table class="tbl"><thead><tr>' +
+        '<th class="c" style="width:44px">#</th><th style="width:120px">日期</th><th style="width:110px">編號</th>' +
+        '<th>工項</th><th style="width:110px">查驗人員</th><th style="width:110px">監造人員</th>' +
+        '<th style="width:150px">工程名稱</th></tr></thead><tbody>';
+      rows.forEach(function (o, i) {
+        h += '<tr data-act="info-open" data-sid="' + esc(o.sh.id) + '" data-rid="' + esc(o.rec.id) + '" style="cursor:pointer">';
+        h += '<td class="c">' + (i + 1) + '</td>';
+        h += '<td>' + esc(fmtTw(o.rec.date)) + '</td>';
+        h += '<td>' + (esc(o.rec.no) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.sh.project.item) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.rec.insp) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.rec.sup) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.sh.project.name) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '</tr>';
+      });
+      h += '</tbody></table></div>';
+      h += '<div class="muted-sm" style="margin-top:8px">點一列可展開該筆的完整資訊（查驗資料表、材料表、照片組）。</div>';
+    }
+    h += '</div>';
+
+    /* 展開的詳細 */
+    var sel = db.infoSel;
+    if (sel) {
+      var s2 = sheetById(sel.sid);
+      var r2 = s2 ? (s2.records || []).filter(function (x) { return x.id === sel.rid; })[0] : null;
+      if (s2 && r2) {
+        h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">紀錄明細</div><div class="spacer"></div>' +
+          '<button type="button" class="btn ghost sm" data-act="info-close">收起</button></div>';
+        h += '<div class="hdr-layer"><div class="layer-tag">表頭</div><div class="proj-row">';
+        h += '<div class="proj-fld"><span>工程名稱</span><div class="std-cell">' + (esc(s2.project.name) || '—') + '</div></div>';
+        h += '<div class="proj-fld"><span>工項</span><div class="std-cell">' + (esc(s2.project.item) || '—') + '</div></div>';
+        h += '</div></div>';
+        h += '<div class="hdr-layer"><div class="layer-tag">逐筆紀錄</div><div class="proj-row">';
+        h += '<div class="proj-fld"><span>日期</span><div class="std-cell">' + (esc(fmtTw(r2.date)) || '—') + '</div></div>';
+        h += '<div class="proj-fld"><span>編號</span><div class="std-cell">' + (esc(r2.no) || '—') + '</div></div>';
+        h += '<div class="proj-fld"><span>查驗人員</span><div class="std-cell">' + (esc(r2.insp) || '—') + '</div></div>';
+        h += '<div class="proj-fld"><span>監造人員</span><div class="std-cell">' + (esc(r2.sup) || '—') + '</div></div>';
+        h += '</div></div>';
+
+        h += '<div class="hdr-layer"><div class="layer-tag">查驗資料表<span class="layer-sub">' + s2.dataCols.length + ' 項</span></div>';
+        if (!s2.dataCols.length) h += '<div class="muted-sm">（尚無查驗項目）</div>';
+        else {
+          h += '<div class="tbl-scroll"><table class="tbl"><thead><tr><th class="c" style="width:44px">#</th>' +
+            '<th style="width:34%">設計／標準值</th><th>實際量測值</th></tr></thead><tbody>';
+          s2.dataCols.forEach(function (c, i) {
+            h += '<tr><td class="c">' + (i + 1) + '</td><td class="std-cell">' + (esc(c.std) || '—') + '</td>' +
+              '<td>' + esc(actualText(s2, c)) + '</td></tr>';
+          });
+          h += '</tbody></table></div>';
+        }
+        h += '</div>';
+
+        h += '<div class="hdr-layer"><div class="layer-tag">材料表<span class="layer-sub">' + s2.mats.length + ' 張</span></div>';
+        if (!s2.mats.length) h += '<div class="muted-sm">（尚無材料表）</div>';
+        else {
+          h += '<div class="tbl-scroll"><table class="tbl"><thead><tr><th class="c" style="width:44px">#</th>' +
+            '<th>材料名稱</th><th style="width:80px">單位</th><th style="width:120px">料區</th><th style="width:110px">總合計</th></tr></thead><tbody>';
+          s2.mats.forEach(function (m, i) {
+            h += '<tr><td class="c">' + (i + 1) + '</td><td>' + (esc(m.name) || '—') + '</td><td>' + (esc(m.unit) || '—') +
+              '</td><td>' + (esc(m.zone) || '—') + '</td><td class="num">' + fmtNum(matTotal(m)) + '</td></tr>';
+          });
+          h += '</tbody></table></div>';
+        }
+        h += '</div>';
+
+        h += '<div class="hdr-layer"><div class="layer-tag">照片組<span class="layer-sub">' + s2.photos.length + ' 組</span></div>';
+        if (!s2.photos.length) h += '<div class="muted-sm">（尚無照片組）</div>';
+        else {
+          h += '<div class="tbl-scroll"><table class="tbl"><thead><tr><th class="c" style="width:44px">#</th>' +
+            '<th>照片地點</th><th>拍攝項目</th><th style="width:110px">日期</th><th style="width:70px">張數</th></tr></thead><tbody>';
+          s2.photos.forEach(function (p, i) {
+            h += '<tr><td class="c">' + (i + 1) + '</td><td>' + (esc(p.place) || '—') + '</td><td>' + (esc(p.item) || '—') +
+              '</td><td>' + (esc(fmtTw(p.date)) || '—') + '</td><td class="c">' + (p.imgs || []).length + '</td></tr>';
+          });
+          h += '</tbody></table></div>';
+        }
+        h += '</div>';
+
+        h += '<div class="opt-add"><button type="button" class="btn primary sm" data-act="info-toform" data-sid="' + esc(s2.id) +
+          '" data-rid="' + esc(r2.id) + '">🖨 用這筆製作表單</button></div>';
+        h += '</div>';
+      }
+    }
+
+    h += '</div></section>';
+    return h;
+  }
+
   function previewInspection(sh, rec) {
     if (!rec) return '<div class="muted-sm">此表尚無逐筆查驗紀錄，請先到「查驗紀錄表」新增一筆。</div>';
     var h = '<div class="doc-prev">';
-    h += '<div class="dp-title">工程施工中請驗單(編號: ' + esc(rec.no || "　　　　") + ")</div>";
-    h += '<div class="dp-line">工程名稱：' + esc(sh.project.name || "＿＿＿＿") + "</div>";
-    h += '<div class="dp-line">施工項目與單元位置：' + esc(sh.project.item || "＿＿＿＿") + "</div>";
-    h += '<div class="dp-line">預定抽 (查)驗日期：' + esc(rec.date || "＿＿＿＿") + "</div>";
-    h += '<div class="dp-line">查驗位置: ' + esc(rec.no || "＿＿＿＿") + "</div>";
-    h += '<div class="dp-line">查驗內容: ' + esc(sh.project.item || "＿＿＿＿") + "</div>";
-    h += '<table class="dp-tbl"><thead><tr><th style="width:40px">#</th><th>設計／標準值</th><th>實際量測值</th></tr></thead><tbody>';
-    if (!sh.dataCols.length) h += '<tr><td colspan="3" class="muted-sm">（尚無查驗項目）</td></tr>';
-    sh.dataCols.forEach(function (c, i) {
-      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(c.std) + "</td><td>" + esc(actualText(sh, c)) + "</td></tr>";
-    });
-    h += "</tbody></table>";
-    h += '<div class="dp-line">上列項目報請監造單位查驗。</div>';
-    h += '<div class="dp-line">申請日期： ' + esc(rec.date || "＿＿＿＿") + "</div>";
-    h += '<div class="dp-line">工地主任(負責人)：' + esc(rec.insp || "＿＿＿＿") + "</div>";
-    h += '<div class="dp-line">此致</div>';
-    h += '<div class="dp-line">監造單位：' + esc(rec.sup || "＿＿＿＿") + "</div>";
+    h += '<div class="dp-title">工程施工中請驗單(編號:         )</div>';
+    h += '<div class="dp-line">一、工程名稱：' + esc(sh.project.name || "") + "</div>";
+    h += '<div class="dp-line">二、施工項目與單元位置：</div>';
+    h += '<div class="dp-line dp-ind">(一) ' + esc(sh.project.item || "") + "</div>";
+    h += '<div class="dp-line">三、預定抽 (查)驗日期：' + esc(fmtTw(rec.date)) + "</div>";
+    h += '<div class="dp-line">四、請驗項目(應填樁號里程或尺寸長度)：</div>';
+    h += '<div class="dp-line dp-ind">(一) 查驗位置: </div>';
+    h += '<div class="dp-line dp-ind">(二) 查驗內容:' + esc(sh.project.item || "") + "</div>";
+    h += '<div class="dp-line">五、上列項目報請監造單位查驗。</div>';
+    h += '<div class="dp-line dp-right">申請日期： ' + esc(fmtTw(rec.date)) + "</div>";
+    h += '<div class="dp-line dp-right">承包商：義力營造股份有限公司</div>';
+    h += '<div class="dp-line dp-right">工地主任(負責人)：' + esc(rec.insp || "") + "</div>";
+    h += '<div class="dp-line dp-right">此致</div>';
+    h += '<div class="dp-line dp-right">監造單位：' + esc(rec.sup || "") + "</div>";
     h += "</div>";
     return h;
   }
@@ -671,6 +840,11 @@
       save(); render(); return;
     }
     if (act === "form-record") { db.formRecordId = t.value; save(); render(); return; }
+
+    /* 查驗資訊條件 */
+    if (act === "info-kw") { db.infoQuery.kw = t.value; save(); return; }
+    if (act === "info-from") { db.infoQuery.from = t.value; db.infoSel = null; save(); render(); return; }
+    if (act === "info-to") { db.infoQuery.to = t.value; db.infoSel = null; save(); render(); return; }
 
     var sh = activeSheet();
     if (!sh) return;
@@ -851,6 +1025,37 @@
       }
       db.zonesLocked = !db.zonesLocked; save(); render();
       toast(db.zonesLocked ? "料區已固定，已變成下拉選單" : "已解除固定，可再修改料區"); return;
+    }
+
+    /* 查驗資訊 */
+    if (act === "info-mode") {
+      db.infoQuery.mode = t.getAttribute("data-mode") || "date";
+      db.infoSel = null; save(); render(); return;
+    }
+    if (act === "info-clear") {
+      db.infoQuery = { mode: db.infoQuery.mode || "date", kw: "", from: "", to: "" };
+      db.infoSel = null; save(); render(); return;
+    }
+    if (act === "info-run") { save(); render(); return; }
+    if (act === "info-today") {
+      var td = todayISO(); db.infoQuery.from = td; db.infoQuery.to = td; db.infoSel = null; save(); render(); return;
+    }
+    if (act === "info-month") {
+      var n0 = new Date(), y0 = n0.getFullYear(), m0 = n0.getMonth();
+      var f0 = y0 + "-" + ("0" + (m0 + 1)).slice(-2) + "-01";
+      var l0 = new Date(y0, m0 + 1, 0);
+      var t0 = l0.getFullYear() + "-" + ("0" + (l0.getMonth() + 1)).slice(-2) + "-" + ("0" + l0.getDate()).slice(-2);
+      db.infoQuery.from = f0; db.infoQuery.to = t0; db.infoSel = null; save(); render(); return;
+    }
+    if (act === "info-open") {
+      db.infoSel = { sid: t.getAttribute("data-sid"), rid: t.getAttribute("data-rid") };
+      save(); render(); return;
+    }
+    if (act === "info-close") { db.infoSel = null; save(); render(); return; }
+    if (act === "info-toform") {
+      db.formSheetId = t.getAttribute("data-sid");
+      db.formRecordId = t.getAttribute("data-rid");
+      db.page = "forms"; save(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); return;
     }
 
     if (!sh) return;

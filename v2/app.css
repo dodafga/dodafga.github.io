@@ -10,6 +10,8 @@
 .doc-prev{background:#fff;border:1px solid #d8dde2;border-radius:6px;padding:18px 20px;min-width:520px;font-family:"Times New Roman","標楷體",serif;color:#111}
 .dp-title{text-align:center;font-size:19px;font-weight:700;margin-bottom:12px;letter-spacing:.5px}
 .dp-line{font-size:14px;line-height:1.9;margin:1px 0}
+.dp-ind{padding-left:2.2em}
+.dp-right{text-align:right;padding-right:1.2em}
 .dp-tbl{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
 .dp-tbl th,.dp-tbl td{border:1px solid #333;padding:5px 7px;vertical-align:middle}
 .dp-tbl th{background:#f0f2f4;text-align:center;font-weight:700}

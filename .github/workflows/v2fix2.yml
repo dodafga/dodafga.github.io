@@ -1,0 +1,40 @@
+name: v2fix2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/v2fix2.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch real files
+        run: |
+          set -e
+          curl -sSL -o v2/app.js  "https://static.teamily.ai/files/0da54143-2a76-4e07-acd6-13c63c89940b/app.js"
+          curl -sSL -o v2/app.css "https://static.teamily.ai/files/b314ae34-2dcb-4719-ad7e-5d0b24bec336/app.css"
+          echo "--- sizes ---"
+          wc -c v2/app.js v2/app.css
+          echo "--- head ---"
+          head -c 80 v2/app.js; echo
+          head -c 80 v2/app.css; echo
+          echo "--- guard: must not be placeholder ---"
+          ! head -c 20 v2/app.js | grep -q '__APPJS__'
+          ! head -c 20 v2/app.css | grep -q '__APPCSS__'
+      - name: Commit
+        run: |
+          set -e
+          git config user.name "v2fix-bot"
+          git config user.email "v2fix@users.noreply.github.com"
+          git add v2/app.js v2/app.css
+          git commit -m "fix(v2): 還原 app.js / app.css 實際內容（修正佔位符）"
+          git push
+      - name: Self delete
+        run: |
+          set -e
+          git rm .github/workflows/v2fix2.yml
+          git commit -m "chore: 移除一次性 v2fix2 workflow"
+          git push

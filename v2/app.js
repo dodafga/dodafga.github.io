@@ -620,6 +620,38 @@
     return out;
   }
 
+  function infoResultsHTML() {
+    var rows = infoRows();
+    var h = "";
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">查詢結果</div><div class="spacer"></div>' +
+      '<div class="badge sm">' + rows.length + ' 筆</div></div>';
+
+    if (!rows.length) {
+      h += '<div class="tbl-empty boxed">查無符合條件的查驗紀錄。</div>';
+    } else {
+      h += '<div class="tbl-scroll"><table class="tbl"><thead><tr>' +
+        '<th class="c" style="width:44px">#</th><th style="width:120px">日期</th><th style="width:110px">編號</th>' +
+        '<th>工項</th><th style="width:110px">查驗人員</th><th style="width:110px">監造人員</th>' +
+        '<th style="width:150px">工程名稱</th></tr></thead><tbody>';
+      rows.forEach(function (o, i) {
+        h += '<tr data-act="info-open" data-sid="' + esc(o.sh.id) + '" data-rid="' + esc(o.rec.id) + '" style="cursor:pointer">';
+        h += '<td class="c">' + (i + 1) + '</td>';
+        h += '<td>' + esc(fmtTw(o.rec.date)) + '</td>';
+        h += '<td>' + (esc(o.rec.no) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.sh.project.item) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.rec.insp) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.rec.sup) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.sh.project.name) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '</tr>';
+      });
+      h += '</tbody></table></div>';
+      h += '<div class="muted-sm" style="margin-top:8px">點一列可展開該筆的完整資訊（查驗資料表、材料表、照片組）。</div>';
+    }
+    h += '</div>';
+
+    return h;
+  }
+
   function renderInfo() {
     var q = db.infoQuery || (db.infoQuery = { mode: "date", kw: "", from: "", to: "" });
     var rows = infoRows();
@@ -654,31 +686,7 @@
     h += '</div>';
 
     /* 結果 */
-    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">查詢結果</div><div class="spacer"></div>' +
-      '<div class="badge sm">' + rows.length + ' 筆</div></div>';
-
-    if (!rows.length) {
-      h += '<div class="tbl-empty boxed">查無符合條件的查驗紀錄。</div>';
-    } else {
-      h += '<div class="tbl-scroll"><table class="tbl"><thead><tr>' +
-        '<th class="c" style="width:44px">#</th><th style="width:120px">日期</th><th style="width:110px">編號</th>' +
-        '<th>工項</th><th style="width:110px">查驗人員</th><th style="width:110px">監造人員</th>' +
-        '<th style="width:150px">工程名稱</th></tr></thead><tbody>';
-      rows.forEach(function (o, i) {
-        h += '<tr data-act="info-open" data-sid="' + esc(o.sh.id) + '" data-rid="' + esc(o.rec.id) + '" style="cursor:pointer">';
-        h += '<td class="c">' + (i + 1) + '</td>';
-        h += '<td>' + esc(fmtTw(o.rec.date)) + '</td>';
-        h += '<td>' + (esc(o.rec.no) || '<span class="muted-sm">—</span>') + '</td>';
-        h += '<td>' + (esc(o.sh.project.item) || '<span class="muted-sm">—</span>') + '</td>';
-        h += '<td>' + (esc(o.rec.insp) || '<span class="muted-sm">—</span>') + '</td>';
-        h += '<td>' + (esc(o.rec.sup) || '<span class="muted-sm">—</span>') + '</td>';
-        h += '<td>' + (esc(o.sh.project.name) || '<span class="muted-sm">—</span>') + '</td>';
-        h += '</tr>';
-      });
-      h += '</tbody></table></div>';
-      h += '<div class="muted-sm" style="margin-top:8px">點一列可展開該筆的完整資訊（查驗資料表、材料表、照片組）。</div>';
-    }
-    h += '</div>';
+    h += '<div id="infoResults">' + infoResultsHTML() + '</div>';
 
     /* 展開的詳細 */
     var sel = db.infoSel;
@@ -844,10 +852,8 @@
     /* 查驗資訊條件 */
     if (act === "info-kw") {
       db.infoQuery.kw = t.value; save();
-      var pos = t.selectionStart;
-      render();
-      var el2 = $("infoKw");
-      if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch (e) {} }
+      var box = $("infoResults");
+      if (box) box.innerHTML = infoResultsHTML();
       return;
     }
     if (act === "info-from") { db.infoQuery.from = t.value; db.infoSel = null; save(); render(); return; }

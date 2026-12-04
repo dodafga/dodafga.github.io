@@ -842,7 +842,14 @@
     if (act === "form-record") { db.formRecordId = t.value; save(); render(); return; }
 
     /* 查驗資訊條件 */
-    if (act === "info-kw") { db.infoQuery.kw = t.value; save(); return; }
+    if (act === "info-kw") {
+      db.infoQuery.kw = t.value; save();
+      var pos = t.selectionStart;
+      render();
+      var el2 = $("infoKw");
+      if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch (e) {} }
+      return;
+    }
     if (act === "info-from") { db.infoQuery.from = t.value; db.infoSel = null; save(); render(); return; }
     if (act === "info-to") { db.infoQuery.to = t.value; db.infoSel = null; save(); render(); return; }
 

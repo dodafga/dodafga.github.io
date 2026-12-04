@@ -13,18 +13,21 @@ jobs:
       - uses: actions/checkout@v4
       - name: fetch and write
         run: |
-          set -e
-          curl -sSL -o /tmp/app.js.b64 'https://dpaste.com/73DYEAJ5E.txt'
-          curl -sSL -o /tmp/app.css.b64 'https://dpaste.com/FS54YGBS6.txt'
-          base64 -d /tmp/app.js.b64 > v2/app.js
-          base64 -d /tmp/app.css.b64 > v2/app.css
-          echo '--- sizes ---'
+          JS='https://static.teamily.ai/files/c6a6a4a7-16bf-4f08-b50f-748e2c9dc53b/app.js.txt?tk=ZmlsZTpjNmE2YTRhNy0xNmJmLTRmMDgtYjUwZi03NDhlMmM5ZGM1M2I6MTc5NjM1MTY2Ng.NjQ1NmNiMTczNDNhNTMwMjA1ZWQ4MzliN2MyZDIxZDQ'
+          CSS='https://static.teamily.ai/files/f4e8b976-c00e-4701-b217-241cb6446f20/app.css.txt?tk=ZmlsZTpmNGU4Yjk3Ni1jMDBlLTQ3MDEtYjIxNy0yNDFjYjY0NDZmMjA6MTc5NjM1MTY2Ng.NDNlNWQ3MjI0YjZjMmQwMDRjMjZjOGZiNGI0NzFmOTg'
+          echo '--- fetch js ---'
+          curl -sSL --retry 3 -o /tmp/a.js "$JS" -w 'http=%{http_code} size=%{size_download}\n' || echo 'js fetch failed'
+          echo '--- fetch css ---'
+          curl -sSL --retry 3 -o /tmp/a.css "$CSS" -w 'http=%{http_code} size=%{size_download}\n' || echo 'css fetch failed'
+          echo '--- got ---'
+          wc -c /tmp/a.js /tmp/a.css || true
+          head -c 60 /tmp/a.js || true; echo
+          head -c 60 /tmp/a.css || true; echo
+          if [ -s /tmp/a.js ] && [ $(wc -c < /tmp/a.js) -gt 20000 ]; then cp /tmp/a.js v2/app.js; fi
+          if [ -s /tmp/a.css ] && [ $(wc -c < /tmp/a.css) -gt 10000 ]; then cp /tmp/a.css v2/app.css; fi
+          echo '--- final ---'
           wc -c v2/app.js v2/app.css
-          echo '--- md5 ---'
           md5sum v2/app.js v2/app.css
-          echo '--- head ---'
-          head -c 80 v2/app.js; echo
-          head -c 80 v2/app.css; echo
           git config user.name 'dodafga'
           git config user.email 'dodafga@users.noreply.github.com'
           git add v2/app.js v2/app.css

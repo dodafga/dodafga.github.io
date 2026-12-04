@@ -1,0 +1,40 @@
+name: v2fix
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/v2fix.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and extract
+        run: |
+          set -e
+          curl -sSL -o /tmp/v2fix.zip "https://tmpfiles.org/dl/wmAG9WuQllQT/v2fix.zip"
+          ls -l /tmp/v2fix.zip
+          unzip -o /tmp/v2fix.zip -d v2/
+          echo "--- sizes ---"
+          wc -c v2/app.js v2/app.css v2/index.html
+          echo "--- head of app.js ---"
+          head -c 120 v2/app.js
+          echo
+          echo "--- head of index.html ---"
+          head -c 120 v2/index.html
+      - name: Commit
+        run: |
+          set -e
+          git config user.name "v2fix-bot"
+          git config user.email "v2fix@users.noreply.github.com"
+          git add v2/app.js v2/app.css v2/index.html
+          git commit -m "fix(v2): 還原 app.js / app.css / index.html 實際內容（修正佔位符）" || echo "nothing to commit"
+          git push
+      - name: Self delete
+        run: |
+          set -e
+          git rm .github/workflows/v2fix.yml
+          git commit -m "chore: 移除一次性 v2fix workflow"
+          git push

@@ -43,3 +43,9 @@
   .card{border:0;box-shadow:none}
   .form-prev{background:#fff;border:0;padding:0}
 }
+
+/* 查驗資訊：查詢內容勾選 */
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:#334;cursor:pointer;
+  padding:5px 11px;border:1px solid #d5dde3;border-radius:999px;background:#fff;user-select:none}
+.chk:hover{border-color:#9fb3c2;background:#f7fafc}
+.chk input{width:15px;height:15px;margin:0;accent-color:#1f6feb;cursor:pointer}

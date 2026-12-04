@@ -107,7 +107,7 @@
       people: { insp: [], sup: [] }, peopleLocked: false,
       zones: [], zonesLocked: false,
       formSheetId: null, formRecordId: null,
-      infoQuery: { mode: "date", kw: "", from: "", to: "" },
+      infoQuery: { mode: "date", kw: "", day: "", show: { rec: true, data: true, mat: true } },
       infoSel: null
     };
   }
@@ -124,7 +124,13 @@
       if (!Array.isArray(d.zones)) d.zones = [];
       if (typeof d.zonesLocked !== "boolean") d.zonesLocked = false;
       if (d.page !== "forms" && d.page !== "info") d.page = "sheet";
-      if (!d.infoQuery || typeof d.infoQuery !== "object") d.infoQuery = { mode: "date", kw: "", from: "", to: "" };
+      if (!d.infoQuery || typeof d.infoQuery !== "object") d.infoQuery = { mode: "date", kw: "", day: "", show: { rec: true, data: true, mat: true } };
+      if (typeof d.infoQuery.day !== "string") d.infoQuery.day = "";
+      if (typeof d.infoQuery.kw !== "string") d.infoQuery.kw = "";
+      if (!d.infoQuery.show || typeof d.infoQuery.show !== "object") d.infoQuery.show = { rec: true, data: true, mat: true };
+      ["rec", "data", "mat"].forEach(function (k) {
+        if (typeof d.infoQuery.show[k] !== "boolean") d.infoQuery.show[k] = true;
+      });
       d.sheets.forEach(normSheet);
       return d;
     } catch (e) { return blankDB(); }
@@ -599,12 +605,10 @@
       var hay = [r.no, sh.project.item, sh.project.name, sh.project.contract, r.insp, r.sup, sh.title].join(" ");
       return hay.toLowerCase().indexOf(kw.toLowerCase()) >= 0;
     }
-    /* 日期模式 */
+    /* 日期模式：單日查詢 */
     var d = String(r.date || "");
     if (!d) return false;
-    if (q.from && d < q.from) return false;
-    if (q.to && d > q.to) return false;
-    if (!q.from && !q.to) return true;
+    if (q.day) return d === q.day;
     return true;
   }
 
@@ -657,7 +661,8 @@
   }
 
   function renderInfo() {
-    var q = db.infoQuery || (db.infoQuery = { mode: "date", kw: "", from: "", to: "" });
+    var q = db.infoQuery || (db.infoQuery = { mode: "date", kw: "", day: "", show: { rec: true, data: true, mat: true } });
+    if (!q.show) q.show = { rec: true, data: true, mat: true };
     var rows = infoRows();
     var h = "";
 
@@ -674,18 +679,24 @@
     h += '<button type="button" class="btn ' + (q.mode === "no" ? "primary" : "ghost") + ' sm" data-act="info-mode" data-mode="no">🔢 以編號查詢</button>';
     h += '</div>';
 
+    /* 要查哪些內容（勾選） */
+    h += '<div class="opt-add" style="margin-bottom:10px;align-items:center">';
+    h += '<span class="muted-sm" style="margin-right:4px">查詢內容：</span>';
+    h += '<label class="chk"><input type="checkbox" data-act="info-show" data-key="rec"' + (q.show.rec ? " checked" : "") + '> 查驗紀錄</label>';
+    h += '<label class="chk"><input type="checkbox" data-act="info-show" data-key="data"' + (q.show.data ? " checked" : "") + '> 資料表</label>';
+    h += '<label class="chk"><input type="checkbox" data-act="info-show" data-key="mat"' + (q.show.mat ? " checked" : "") + '> 材料管控</label>';
+    h += '</div>';
+
     if (q.mode === "no") {
       h += '<div class="opt-add"><input type="text" id="infoKw" data-act="info-kw" value="' + esc(q.kw || "") +
         '" placeholder="輸入編號關鍵字（也可查工項、工程名稱、人員）" style="max-width:420px">';
       h += '<button type="button" class="btn sm" data-act="info-run">查詢</button></div>';
     } else {
       h += '<div class="opt-add">';
-      h += '<label class="proj-fld" style="max-width:200px"><span>起日</span><input class="cell-input" type="date" data-act="info-from" value="' + esc(q.from || "") + '"></label>';
-      h += '<label class="proj-fld" style="max-width:200px"><span>迄日</span><input class="cell-input" type="date" data-act="info-to" value="' + esc(q.to || "") + '"></label>';
+      h += '<label class="proj-fld" style="max-width:220px"><span>日期（單日）</span><input class="cell-input" type="date" data-act="info-day" value="' + esc(q.day || "") + '"></label>';
       h += '<button type="button" class="btn sm" data-act="info-today">今天</button>';
-      h += '<button type="button" class="btn sm" data-act="info-month">本月</button>';
       h += '</div>';
-      h += '<div class="muted-sm" style="margin-top:7px">起日、迄日可只填一個；都不填則列出全部紀錄。</div>';
+      h += '<div class="muted-sm" style="margin-top:7px">選一個日期，查詢該日的紀錄；不選則列出全部紀錄。</div>';
     }
     h += '</div>';
 
@@ -705,13 +716,16 @@
         h += '<div class="proj-fld"><span>工項</span><div class="std-cell">' + (esc(s2.project.item) || '—') + '</div></div>';
         h += '<div class="proj-fld"><span>對應契約</span><div class="std-cell">' + (esc(s2.project.contract) || '—') + '</div></div>';
         h += '</div></div>';
+        if (q.show.rec) {
         h += '<div class="hdr-layer"><div class="layer-tag">逐筆紀錄</div><div class="proj-row">';
         h += '<div class="proj-fld"><span>日期</span><div class="std-cell">' + (esc(fmtTw(r2.date)) || '—') + '</div></div>';
         h += '<div class="proj-fld"><span>編號</span><div class="std-cell">' + (esc(r2.no) || '—') + '</div></div>';
         h += '<div class="proj-fld"><span>查驗人員</span><div class="std-cell">' + (esc(r2.insp) || '—') + '</div></div>';
         h += '<div class="proj-fld"><span>監造人員</span><div class="std-cell">' + (esc(r2.sup) || '—') + '</div></div>';
         h += '</div></div>';
+        }
 
+        if (q.show.data) {
         h += '<div class="hdr-layer"><div class="layer-tag">查驗資料表<span class="layer-sub">' + s2.dataCols.length + ' 項</span></div>';
         if (!s2.dataCols.length) h += '<div class="muted-sm">（尚無查驗項目）</div>';
         else {
@@ -724,7 +738,9 @@
           h += '</tbody></table></div>';
         }
         h += '</div>';
+        }
 
+        if (q.show.mat) {
         h += '<div class="hdr-layer"><div class="layer-tag">材料表<span class="layer-sub">' + s2.mats.length + ' 張</span></div>';
         if (!s2.mats.length) h += '<div class="muted-sm">（尚無材料表）</div>';
         else {
@@ -737,6 +753,7 @@
           h += '</tbody></table></div>';
         }
         h += '</div>';
+        }
 
         h += '<div class="hdr-layer"><div class="layer-tag">照片組<span class="layer-sub">' + s2.photos.length + ' 組</span></div>';
         if (!s2.photos.length) h += '<div class="muted-sm">（尚無照片組）</div>';
@@ -770,7 +787,7 @@
     h += '<div class="dp-line dp-ind">(一) ' + esc(sh.project.item || "") + "</div>";
     h += '<div class="dp-line">三、預定抽 (查)驗日期：' + esc(fmtTw(rec.date)) + "</div>";
     h += '<div class="dp-line">四、請驗項目(應填樁號里程或尺寸長度)：</div>';
-    h += '<div class="dp-line dp-ind">(一) 查驗位置: </div>';
+    h += '<div class="dp-line dp-ind">(一) 查驗位置: ' + esc(sh.project.contract || "") + '</div>';
     h += '<div class="dp-line dp-ind">(二) 查驗內容:' + esc(sh.project.item || "") + "</div>";
     h += '<div class="dp-line">五、上列項目報請監造單位查驗。</div>';
     h += '<div class="dp-line dp-right">申請日期： ' + esc(fmtTw(rec.date)) + "</div>";
@@ -861,8 +878,12 @@
       if (box) box.innerHTML = infoResultsHTML();
       return;
     }
-    if (act === "info-from") { db.infoQuery.from = t.value; db.infoSel = null; save(); render(); return; }
-    if (act === "info-to") { db.infoQuery.to = t.value; db.infoSel = null; save(); render(); return; }
+    if (act === "info-day") { db.infoQuery.day = t.value; db.infoSel = null; save(); render(); return; }
+    if (act === "info-show") {
+      var sk = t.getAttribute("data-key");
+      if (!db.infoQuery.show) db.infoQuery.show = { rec: true, data: true, mat: true };
+      db.infoQuery.show[sk] = !!t.checked; save(); render(); return;
+    }
 
     var sh = activeSheet();
     if (!sh) return;
@@ -1052,19 +1073,12 @@
       db.infoSel = null; save(); render(); return;
     }
     if (act === "info-clear") {
-      db.infoQuery = { mode: db.infoQuery.mode || "date", kw: "", from: "", to: "" };
+      db.infoQuery = { mode: db.infoQuery.mode || "date", kw: "", day: "", show: (db.infoQuery.show || { rec: true, data: true, mat: true }) };
       db.infoSel = null; save(); render(); return;
     }
     if (act === "info-run") { save(); render(); return; }
     if (act === "info-today") {
-      var td = todayISO(); db.infoQuery.from = td; db.infoQuery.to = td; db.infoSel = null; save(); render(); return;
-    }
-    if (act === "info-month") {
-      var n0 = new Date(), y0 = n0.getFullYear(), m0 = n0.getMonth();
-      var f0 = y0 + "-" + ("0" + (m0 + 1)).slice(-2) + "-01";
-      var l0 = new Date(y0, m0 + 1, 0);
-      var t0 = l0.getFullYear() + "-" + ("0" + (l0.getMonth() + 1)).slice(-2) + "-" + ("0" + l0.getDate()).slice(-2);
-      db.infoQuery.from = f0; db.infoQuery.to = t0; db.infoSel = null; save(); render(); return;
+      db.infoQuery.day = todayISO(); db.infoSel = null; save(); render(); return;
     }
     if (act === "info-open") {
       db.infoSel = { sid: t.getAttribute("data-sid"), rid: t.getAttribute("data-rid") };

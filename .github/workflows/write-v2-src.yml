@@ -13,13 +13,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: fetch and write
         run: |
-          curl -sSL -o v2/app.js 'https://static.teamily.ai/files/0074fe77-1043-4a45-be6f-617069467f55/app.js.txt'
-          curl -sSL -o v2/app.css 'https://static.teamily.ai/files/ebb5b3cf-ef17-4a1d-b95a-85cc943b73cd/app.css.txt'
+          set -e
+          curl -sSL -o /tmp/app.js.b64 'https://dpaste.com/73DYEAJ5E.txt'
+          curl -sSL -o /tmp/app.css.b64 'https://dpaste.com/FS54YGBS6.txt'
+          base64 -d /tmp/app.js.b64 > v2/app.js
+          base64 -d /tmp/app.css.b64 > v2/app.css
+          echo '--- sizes ---'
           wc -c v2/app.js v2/app.css
-          head -c 60 v2/app.js
-          echo ''
-          head -c 60 v2/app.css
-          echo ''
+          echo '--- md5 ---'
+          md5sum v2/app.js v2/app.css
+          echo '--- head ---'
+          head -c 80 v2/app.js; echo
+          head -c 80 v2/app.css; echo
           git config user.name 'dodafga'
           git config user.email 'dodafga@users.noreply.github.com'
           git add v2/app.js v2/app.css

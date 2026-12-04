@@ -207,7 +207,7 @@
 
     /* 資料列：材料管控表（一材料一張表）→ 項目及說明 / 單位 / 查驗數量 */
     /* 契約項次：取工項開頭的編號（如「壹.二.43」），沒有就整段 */
-    var contractNo = (function () {
+    var contractNo = (sh.project && sh.project.contract ? String(sh.project.contract).trim() : "") || (function () {
       var m = /^\s*([\u4e00-\u9fff]+(?:\.[\u4e00-\u9fff]+)*\.?\d+(?:\.\d+)*)/.exec(item);
       return m ? m[1] : item;
     })();

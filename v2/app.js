@@ -137,9 +137,10 @@
     if (!Array.isArray(s.mats)) s.mats = [];
     if (!Array.isArray(s.photos)) s.photos = [];
     if (!s.dataVals || typeof s.dataVals !== "object") s.dataVals = {};
-    if (!s.project || typeof s.project !== "object") s.project = { name: "", item: "" };
+    if (!s.project || typeof s.project !== "object") s.project = { name: "", item: "", contract: "" };
     if (typeof s.project.name !== "string") s.project.name = "";
     if (typeof s.project.item !== "string") s.project.item = "";
+    if (typeof s.project.contract !== "string") s.project.contract = s.project.contract == null ? "" : String(s.project.contract);
     if (!Array.isArray(s.records)) s.records = [];
     s.records.forEach(function (r) {
       if (!r.id) r.id = uid();
@@ -303,11 +304,13 @@
     h += "</div>";
 
     h += '<div class="hdr-layer"><div class="layer-tag">第一層 · 固定<span class="layer-sub">設定一次，固定後不再改</span></div>';
-    h += '<div class="proj-row">';
+    h += '<div class="proj-row p3">';
     h += '<label class="proj-fld"><span>工程名稱</span><input class="cell-input" data-act="proj-name" value="' +
       esc(sh.project.name) + '"' + (locked ? " readonly" : "") + ' placeholder="例：布袋商港聯外道路新闢工程"></label>';
     h += '<label class="proj-fld"><span>工項</span><input class="cell-input" data-act="proj-item" value="' +
       esc(sh.project.item) + '"' + (locked ? " readonly" : "") + ' placeholder="例：預壘樁"></label>';
+    h += '<label class="proj-fld"><span>對應契約</span><input class="cell-input" data-act="proj-contract" value="' +
+      esc(sh.project.contract) + '"' + (locked ? " readonly" : "") + ' placeholder="例：壹.二.43"></label>';
     h += "</div></div>";
 
     h += '<div class="hdr-layer"><div class="layer-tag">第二層 · 逐筆<span class="layer-sub">每筆查驗紀錄各自填</span></div>';
@@ -593,7 +596,7 @@
     if (q.mode === "no") {
       var kw = String(q.kw || "").trim();
       if (!kw) return true;
-      var hay = [r.no, sh.project.item, sh.project.name, r.insp, r.sup, sh.title].join(" ");
+      var hay = [r.no, sh.project.item, sh.project.name, sh.project.contract, r.insp, r.sup, sh.title].join(" ");
       return hay.toLowerCase().indexOf(kw.toLowerCase()) >= 0;
     }
     /* 日期模式 */
@@ -631,7 +634,7 @@
     } else {
       h += '<div class="tbl-scroll"><table class="tbl"><thead><tr>' +
         '<th class="c" style="width:44px">#</th><th style="width:120px">日期</th><th style="width:110px">編號</th>' +
-        '<th>工項</th><th style="width:110px">查驗人員</th><th style="width:110px">監造人員</th>' +
+        '<th>工項</th><th style="width:100px">對應契約</th><th style="width:110px">查驗人員</th><th style="width:110px">監造人員</th>' +
         '<th style="width:150px">工程名稱</th></tr></thead><tbody>';
       rows.forEach(function (o, i) {
         h += '<tr data-act="info-open" data-sid="' + esc(o.sh.id) + '" data-rid="' + esc(o.rec.id) + '" style="cursor:pointer">';
@@ -639,6 +642,7 @@
         h += '<td>' + esc(fmtTw(o.rec.date)) + '</td>';
         h += '<td>' + (esc(o.rec.no) || '<span class="muted-sm">—</span>') + '</td>';
         h += '<td>' + (esc(o.sh.project.item) || '<span class="muted-sm">—</span>') + '</td>';
+        h += '<td>' + (esc(o.sh.project.contract) || '<span class="muted-sm">—</span>') + '</td>';
         h += '<td>' + (esc(o.rec.insp) || '<span class="muted-sm">—</span>') + '</td>';
         h += '<td>' + (esc(o.rec.sup) || '<span class="muted-sm">—</span>') + '</td>';
         h += '<td>' + (esc(o.sh.project.name) || '<span class="muted-sm">—</span>') + '</td>';
@@ -699,6 +703,7 @@
         h += '<div class="hdr-layer"><div class="layer-tag">表頭</div><div class="proj-row">';
         h += '<div class="proj-fld"><span>工程名稱</span><div class="std-cell">' + (esc(s2.project.name) || '—') + '</div></div>';
         h += '<div class="proj-fld"><span>工項</span><div class="std-cell">' + (esc(s2.project.item) || '—') + '</div></div>';
+        h += '<div class="proj-fld"><span>對應契約</span><div class="std-cell">' + (esc(s2.project.contract) || '—') + '</div></div>';
         h += '</div></div>';
         h += '<div class="hdr-layer"><div class="layer-tag">逐筆紀錄</div><div class="proj-row">';
         h += '<div class="proj-fld"><span>日期</span><div class="std-cell">' + (esc(fmtTw(r2.date)) || '—') + '</div></div>';
@@ -866,6 +871,7 @@
     if (act === "sheet-title") { sh.title = t.value; save(); renderNav(); return; }
     if (act === "proj-name") { sh.project.name = t.value; save(); return; }
     if (act === "proj-item") { sh.project.item = t.value; save(); renderNav(); return; }
+    if (act === "proj-contract") { sh.project.contract = t.value; save(); return; }
 
     if (act === "rec-date" || act === "rec-insp" || act === "rec-sup" || act === "rec-no") {
       var r = sh.records.filter(function (x) { return x.id === id; })[0];
@@ -989,7 +995,7 @@
       window.scrollTo({ top: 0, behavior: "smooth" }); return;
     }
     if (act === "sheet-new") {
-      var s = normSheet({ id: uid(), title: "新查驗紀錄表", locked: false, project: { name: "", item: "" }, records: [], dataCols: [], mats: [], photos: [], dataVals: {} });
+      var s = normSheet({ id: uid(), title: "新查驗紀錄表", locked: false, project: { name: "", item: "", contract: "" }, records: [], dataCols: [], mats: [], photos: [], dataVals: {} });
       db.sheets.push(s); db.activeId = s.id; db.page = "sheet"; save(); render();
       toast("已建立新的查驗紀錄表"); return;
     }

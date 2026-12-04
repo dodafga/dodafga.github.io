@@ -48,7 +48,14 @@
   }
   function rocY(y) { return y - 1911; }
 
-  /* ---------- 查驗單 ---------- */
+  /* ---------- 日期（民國）---------- */
+  function fmtTwDate(iso) {
+    var d = parseDate(iso);
+    if (!d) return "";
+    return rocY(d.y) + "年" + d.m + "月" + d.d + "日";
+  }
+
+  /* ---------- 查驗單（F-24-15 請驗單，條列式） ---------- */
   async function buildInsp(sh, rec) {
     await ensureTpl();
     var parts = root.TPL.insp;
@@ -56,45 +63,40 @@
 
     var proj = (sh.project && sh.project.name) || "";
     var item = (sh.project && sh.project.item) || "";
-    var no = (rec && rec.no) || "";
     var insp = (rec && rec.insp) || "";
     var sup = (rec && rec.sup) || "";
-    var dt = parseDate(rec && rec.date) || { y: 0, m: 0, d: 0 };
+    var dtw = fmtTwDate(rec && rec.date);
 
-    /* 查驗資料表 → 逐行文字（沿用範本段落字型/字級/縮排） */
-    var lines = [];
-    (sh.dataCols || []).forEach(function (c, i) {
-      var std = c.std || "";
-      var act = ctx.actualText(sh, c);
-      lines.push((i + 1) + ". " + std + (act ? "　→　" + act : ""));
-    });
-    if (!lines.length) lines.push("（尚無查驗項目）");
+    /* 對應表：只換文字，格式（pPr/rPr）一律沿用範本 */
+    var map = {
+      "@@K:PROJECT@@": proj,        /* 一、工程名稱 */
+      "@@K:ITEMS@@": item,          /* 二、施工項目與單元位置 */
+      "@@K:DATETW@@": dtw,          /* 三、預定抽(查)驗日期 / 申請日期 */
+      "@@K:NO@@": "",               /* 編號留白（與紀錄表編號非同一數據）*/
+      "@@K:ITEM@@": item,           /* 查驗內容：只用工項文字，不帶入查驗資料表 */
+      "@@K:INSP@@": insp,           /* 工地主任(負責人) */
+      "@@K:SUP@@": sup              /* 監造單位 */
+    };
 
-    /* 找出 @@DATA@@ 所在的 run，取其 rPr，展開成多個 run（以 <w:br/> 換行） */
-    var dataRe = /<w:r>(<w:rPr>(?:(?!<\/w:rPr>).)*<\/w:rPr>)<w:t[^>]*>@@DATA@@<\/w:t><\/w:r>/;
-    var m = dataRe.exec(doc);
-    if (m) {
-      var rpr = m[1];
-      var runs = lines.map(function (ln) {
-        return "<w:r>" + rpr + '<w:t xml:space="preserve">' + esc(ln) + "</w:t></w:r>";
-      }).join("<w:r>" + rpr + "<w:br/></w:r>");
-      doc = doc.replace(dataRe, runs);
-    }
+    /* 佔位符所在 run：保留其 rPr，多行時以 <w:br/> 展成多個 run */
+    doc = doc.replace(
+      /<w:r>((?:<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*?<\/w:rPr>)?)<w:t xml:space="preserve">(@@K:[A-Z]+@@)<\/w:t><\/w:r>/g,
+      function (all, rpr, key) {
+        if (!(key in map)) return all;
+        var s = String(map[key] == null ? "" : map[key]).replace(/\r\n?/g, "\n");
+        if (!s) return "";
+        var lines = s.split("\n"), out = "";
+        for (var i = 0; i < lines.length; i++) {
+          if (i) out += "<w:r>" + rpr + "<w:br/></w:r>";
+          out += "<w:r>" + rpr + '<w:t xml:space="preserve">' + esc(lines[i]) + "</w:t></w:r>";
+        }
+        return out;
+      }
+    );
 
-    doc = doc
-      .replace(/@@NO@@/g, esc(no))
-      .replace(/@@PROJECT@@/g, esc(proj))
-      .replace(/@@ITEM@@/g, esc(item))
-      .replace(/@@INSP@@/g, esc(insp))
-      .replace(/@@SUP@@/g, esc(sup))
-      .replace(/@@Y@@/g, dt.y ? String(rocY(dt.y)) : "")
-      .replace(/@@M1@@/g, dt.m ? String(Math.floor(dt.m / 10)) : "")
-      .replace(/@@M2@@/g, dt.m ? String(dt.m % 10) : "")
-      .replace(/@@D1@@/g, dt.d ? String(Math.floor(dt.d / 10)) : "")
-      .replace(/@@H@@/g, "")
-      .replace(/@@MIN@@/g, "")
-      .replace(/@@M@@/g, dt.m ? String(dt.m) : "")
-      .replace(/@@D@@/g, dt.d ? String(dt.d) : "");
+    /* 保險：殘留的 run 內佔位符（結構不同時）與裸佔位符一律清空 */
+    doc = doc.replace(/<w:t xml:space="preserve">@@K:[A-Z]+@@<\/w:t>/g, "");
+    doc = doc.replace(/@@K:[A-Z]+@@/g, "");
 
     var files = [];
     Object.keys(parts).forEach(function (name) {

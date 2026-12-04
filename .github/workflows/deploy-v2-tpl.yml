@@ -14,10 +14,10 @@ jobs:
       - name: Fetch and decode
         run: |
           set -e
-          BASE="https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/v2b64"
+          B="https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/v2b64"
+          T="c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL3YyYjY0OjE3OTYzNjcyODE.ZTIxNDQ3ZjlmM2I2ZDllZWFiODJjMmI4ZGU2Y2U3ZWE"
           for f in index.html app.js app.css zip.js tpl.js tplgen.js; do
-            echo "--- $f ---"
-            curl -fsSL "$BASE/$f.b64" -o /tmp/$f.b64
+            curl -fsSL "$B/$f.b64?tk=$T" -o /tmp/$f.b64
             base64 -d /tmp/$f.b64 > v2/$f
             echo "$f $(wc -c < v2/$f) bytes"
           done

@@ -1,0 +1,33 @@
+name: deploy-v2n
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-v2n.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract v2
+        run: |
+          set -e
+          curl -sSL --fail -o /tmp/v2.tgz "https://static.teamily.ai/files/329211cb-0630-4034-bef8-0547479eef8e/v2n.tgz?tk=ZmlsZTozMjkyMTFjYi0wNjMwLTQwMzQtYmVmOC0wNTQ3NDc5ZWVmOGU6MTc5NjM5MTQzOQ.NDkyOWM2NTllMTM0MmRlMWI2MTdkYzdiMGRhZTU2Y2U"
+          ls -la /tmp/v2.tgz
+          mkdir -p v2
+          tar xzf /tmp/v2.tgz -C v2
+          ls -la v2
+          sha256sum v2/index.html v2/app.js v2/app.css v2/cam.js
+          grep -c "goto-cam" v2/app.js
+          grep -c "cam.js" v2/index.html
+          grep -c "20261204n" v2/index.html
+      - name: Commit and self-clean
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@local"
+          git rm -q .github/workflows/deploy-v2n.yml
+          git add v2
+          git diff --cached --stat
+          git commit -m "v2: add time camera (folder per sheet, date grouping, date stamp, staging rotate)"
+          git push

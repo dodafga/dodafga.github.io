@@ -49,3 +49,66 @@
   padding:5px 11px;border:1px solid #d5dde3;border-radius:999px;background:#fff;user-select:none}
 .chk:hover{border-color:#9fb3c2;background:#f7fafc}
 .chk input{width:15px;height:15px;margin:0;accent-color:#1f6feb;cursor:pointer}
+
+/* ===== 時間相機 ===== */
+.cam-entry{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;margin-bottom:15px;
+  border:1px solid #d5dde3;border-radius:12px;background:linear-gradient(135deg,#f4f8fb,#eef3f7)}
+.cam-entry-txt{flex:1 1 240px;min-width:0}
+.cam-entry-t{font-size:15px;font-weight:800;color:#2c3a45}
+.cam-entry-s{font-size:12px;color:#6b7681;margin-top:3px;line-height:1.6}
+.navchip.page.cam{background:#fff4e8;border-color:#f3d9bd;color:#a05a12}
+.navchip.page.cam.on{background:#c96a12;border-color:#c96a12;color:#fff}
+
+.cam-folders{display:flex;flex-wrap:wrap;gap:8px}
+.cam-folder{appearance:none;font-family:inherit;cursor:pointer;text-align:left;
+  display:flex;flex-direction:column;gap:1px;padding:8px 13px;border-radius:10px;
+  border:1px solid #d5dde3;background:#fff;min-width:120px}
+.cam-folder:hover{border-color:#9fb3c2;background:#f7fafc}
+.cam-folder.on{border-color:#c96a12;background:#fff6ec;box-shadow:0 0 0 2px #c96a1222}
+.cam-folder .cf-ico{font-size:13px}
+.cam-folder .cf-no{font-size:13px;font-weight:800;color:#2c3a45}
+.cam-folder .cf-it{font-size:11px;color:#6b7681;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cam-path{margin-top:10px;font-size:12px;color:#6b7681;background:#f6f8fa;border:1px dashed #d5dde3;
+  border-radius:8px;padding:8px 11px;word-break:break-all}
+.cam-path b{color:#2c3a45}
+
+.cam-date{appearance:none;font-family:inherit;cursor:pointer;font-size:12.5px;font-weight:700;
+  padding:5px 12px;border-radius:999px;border:1px solid #d5dde3;background:#fff;color:#3a4a56}
+.cam-date i{font-style:normal;font-size:11px;color:#8a97a2;margin-left:3px}
+.cam-date.on{background:#c96a12;border-color:#c96a12;color:#fff}
+.cam-date.on i{color:#ffe0c2}
+
+.cam-stage{position:relative;background:#111;border-radius:12px;overflow:hidden;
+  aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+.cam-stage video{width:100%;height:100%;object-fit:contain;display:block;background:#111}
+.cam-cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;background:#1b1f23;color:#c8d2da;text-align:center;padding:20px}
+.cam-cover-ico{font-size:38px;opacity:.7}
+.cam-cover-t{font-size:12.5px;line-height:1.6;max-width:320px}
+.cam-badge{position:absolute;left:10px;top:10px;font-size:11px;font-weight:700;color:#fff;
+  background:rgba(0,0,0,.55);border-radius:999px;padding:4px 10px;backdrop-filter:blur(4px)}
+.cam-ctrl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.cam-shutter{appearance:none;cursor:pointer;width:62px;height:62px;border-radius:50%;
+  border:3px solid #c96a12;background:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.cam-shutter span{display:block;width:46px;height:46px;border-radius:50%;background:#c96a12;transition:.15s}
+.cam-shutter:hover span{background:#a85a0e}
+.cam-shutter:active span{transform:scale(.9)}
+.cam-shutter:disabled{opacity:.4;cursor:not-allowed}
+
+.cam-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cam-item{border:1px solid #dfe4e9;border-radius:10px;background:#fbfcfd;padding:7px;display:flex;flex-direction:column;gap:6px}
+.cam-thumb{position:relative;width:100%;aspect-ratio:4/3;background:#eef1f4;border-radius:7px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center}
+.cam-thumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.cam-idx{position:absolute;left:5px;top:5px;font-size:10px;font-weight:800;color:#fff;
+  background:rgba(0,0,0,.55);border-radius:999px;padding:2px 7px}
+.cam-stamp{position:absolute;right:5px;bottom:5px;font-size:10px;font-weight:800;color:#FF7505;
+  background:rgba(0,0,0,.45);border-radius:4px;padding:1px 5px}
+.cam-item-ctrl{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.cam-item-ctrl .btn.sm{font-size:11px;padding:4px 8px}
+.cam-name{font-size:10.5px;color:#6b7681;word-break:break-all;line-height:1.4}
+@media(max-width:520px){
+  .cam-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .cam-shutter{width:56px;height:56px}
+  .cam-shutter span{width:42px;height:42px}
+}

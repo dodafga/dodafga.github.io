@@ -123,7 +123,7 @@
       if (typeof d.peopleLocked !== "boolean") d.peopleLocked = false;
       if (!Array.isArray(d.zones)) d.zones = [];
       if (typeof d.zonesLocked !== "boolean") d.zonesLocked = false;
-      if (d.page !== "forms" && d.page !== "info") d.page = "sheet";
+      if (d.page !== "forms" && d.page !== "info" && d.page !== "cam") d.page = "sheet";
       if (!d.infoQuery || typeof d.infoQuery !== "object") d.infoQuery = { mode: "date", kw: "", day: "", show: { rec: true, data: true, mat: true } };
       if (typeof d.infoQuery.day !== "string") d.infoQuery.day = "";
       if (typeof d.infoQuery.kw !== "string") d.infoQuery.kw = "";
@@ -210,6 +210,7 @@
     h += '<a class="navchip page' + (db.page === "sheet" ? " on" : "") + '" href="#" data-act="page" data-page="sheet">📋 查驗紀錄表</a>';
     h += '<a class="navchip page' + (db.page === "forms" ? " on" : "") + '" href="#" data-act="page" data-page="forms">🖨 表單製作</a>';
     h += '<a class="navchip page' + (db.page === "info" ? " on" : "") + '" href="#" data-act="page" data-page="info">🔍 查驗資訊</a>';
+    h += '<a class="navchip page cam' + (db.page === "cam" ? " on" : "") + '" href="#" data-act="page" data-page="cam">📷 時間相機</a>';
     h += '<span class="navsep"></span>';
     if (db.page === "sheet") {
       db.sheets.forEach(function (s) {
@@ -227,6 +228,11 @@
     var main = $("main");
     if (db.page === "forms") { main.innerHTML = renderForms(); return; }
     if (db.page === "info") { main.innerHTML = renderInfo(); return; }
+    if (db.page === "cam") {
+      main.innerHTML = window.CAM ? window.CAM.render() : '<section class="card"><div class="card-b">相機模組載入中…</div></section>';
+      if (window.CAM) window.CAM.afterRender();
+      return;
+    }
     var sh = activeSheet();
     if (!sh) {
       main.innerHTML = '<section class="card empty-card"><div class="empty-ico">📋</div>' +
@@ -299,6 +305,13 @@
     h += "</div>";
 
     h += '<div class="card-b">';
+
+    /* 時間相機入口（主頁最前面） */
+    h += '<div class="cam-entry">';
+    h += '<div class="cam-entry-txt"><div class="cam-entry-t">📷 時間相機</div>' +
+      '<div class="cam-entry-s">拍照即歸檔到「' + esc(sh.project.item || sh.title || "本紀錄表") + '」資料夾，依日期分類、可壓日期。</div></div>';
+    h += '<button type="button" class="btn primary" data-act="goto-cam">📷 開啟時間相機</button>';
+    h += '</div>';
 
     /* 表頭 */
     h += '<div class="subcard"><div class="subcard-h">';
@@ -1003,8 +1016,18 @@
 
     if (act === "page") {
       e.preventDefault();
-      db.page = t.getAttribute("data-page") || "sheet";
+      var np = t.getAttribute("data-page") || "sheet";
+      if (db.page === "cam" && np !== "cam" && window.CAM) window.CAM.stop();
+      db.page = np;
       save(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); return;
+    }
+    if (act === "goto-cam") {
+      if (sh) db.activeId = sh.id;
+      db.page = "cam"; save();
+      if (window.CAM) {
+        window.CAM.enter(sh ? sh.id : null).then(function () { render(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      } else { render(); }
+      return;
     }
     if (act === "goto-forms") {
       if (sh) { db.formSheetId = sh.id; db.formRecordId = sh.records.length ? sh.records[0].id : null; }
@@ -1286,10 +1309,23 @@
     });
   }
 
+  /* ---------- 對外介面（給 cam.js 用） ---------- */
+  window.V2APP = {
+    esc: esc, uid: uid, todayISO: todayISO, toast: toast,
+    getDB: function () { return db; },
+    render: render
+  };
+
   /* ---------- 初始化 ---------- */
   document.addEventListener("input", onInput);
   document.addEventListener("change", onInput);
-  document.addEventListener("click", onClick);
+  document.addEventListener("click", function (e) {
+    if (window.CAM) window.CAM.onClick(e);
+    onClick(e);
+  });
+  document.addEventListener("change", function (e) {
+    if (window.CAM) window.CAM.onChange(e);
+  });
   $("expBtn").addEventListener("click", exportJSON);
   $("impBtn").addEventListener("click", function () { $("impFile").click(); });
   $("impFile").addEventListener("change", function (e) {

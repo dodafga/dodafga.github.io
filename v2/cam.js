@@ -33,25 +33,32 @@
     });
   }
   function store(mode) { return _db.transaction(STORE, mode).objectStore(STORE); }
+  /* 一律先確保 DB 已開啟，避免從導覽列直接進相機頁時 _db 仍為 null */
   function dbPut(rec) {
-    return new Promise(function (res, rej) {
-      var q = store("readwrite").put(rec);
-      q.onsuccess = function () { res(rec); };
-      q.onerror = function () { rej(q.error); };
+    return openDB().then(function () {
+      return new Promise(function (res, rej) {
+        var q = store("readwrite").put(rec);
+        q.onsuccess = function () { res(rec); };
+        q.onerror = function () { rej(q.error); };
+      });
     });
   }
   function dbDel(id) {
-    return new Promise(function (res, rej) {
-      var q = store("readwrite").delete(id);
-      q.onsuccess = function () { res(); };
-      q.onerror = function () { rej(q.error); };
+    return openDB().then(function () {
+      return new Promise(function (res, rej) {
+        var q = store("readwrite").delete(id);
+        q.onsuccess = function () { res(); };
+        q.onerror = function () { rej(q.error); };
+      });
     });
   }
   function dbAll() {
-    return new Promise(function (res, rej) {
-      var q = store("readonly").getAll();
-      q.onsuccess = function () { res(q.result || []); };
-      q.onerror = function () { rej(q.error); };
+    return openDB().then(function () {
+      return new Promise(function (res, rej) {
+        var q = store("readonly").getAll();
+        q.onsuccess = function () { res(q.result || []); };
+        q.onerror = function () { rej(q.error); };
+      });
     });
   }
 
@@ -196,6 +203,12 @@
 
   /* 壓日期：一律在「轉正後」的座標系右下角水平書寫，
      所以橫拍時日期是正的、不會側著或倒著。 */
+  /* 時間浮水印：比照參考照片
+     - 橘色 #FF7505、點號日期（2026.12.04）
+     - 無底色、無陰影
+     - 右下角：右距 2.1% 寬、下距 3.4% 高
+     - 字級 = 短邊 3.6%（數字實際高度約照片高的 2.5%）
+     - 一律在「轉正後」座標系書寫，橫拍時方向正確 */
   function stampOn(cv, w, h, dateISO) {
     var txt = dotDate(dateISO);
     if (!txt) return;
@@ -203,18 +216,12 @@
     var short = Math.min(w, h);
     var fs = Math.max(16, Math.round(short * 0.036));
     ctx.save();
-    ctx.font = "700 " + fs + "px -apple-system,'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
+    ctx.font = "700 " + fs + "px 'DS-Digital','Courier New',ui-monospace,Menlo,Consolas,monospace";
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
-    var tw = ctx.measureText(txt).width;
-    var mx = Math.round(w * 0.022), my = Math.round(h * 0.022);
-    var padX = Math.round(fs * 0.42), padY = Math.round(fs * 0.34);
-    var bw = tw + padX * 2, bh = fs + padY * 2;
-    var bx = w - mx - bw, by = h - my - bh;
-    ctx.fillStyle = "rgba(0,0,0,.34)";
-    ctx.fillRect(bx, by, bw, bh);
+    var mx = Math.round(w * 0.021), my = Math.round(h * 0.034);
     ctx.fillStyle = "#FF7505";
-    ctx.fillText(txt, w - mx - padX, by + padY + fs * 0.84);
+    ctx.fillText(txt, w - mx, h - my);
     ctx.restore();
   }
 
@@ -244,6 +251,7 @@
     sheetId: null,
     date: "",
     stamp: false,          /* 可選壓不壓日期 */
+    grid: true,            /* 九宮格輔助線 */
     staging: [],
     photos: [],
     busy: false,
@@ -298,19 +306,33 @@
     d.className = "camfs";
     d.id = "camFs";
     d.innerHTML =
-      '<video id="camVideo" playsinline autoplay muted></video>' +
-      '<div class="camfs-grid"></div>' +
-      '<div class="camfs-flash" id="camFsFlash"></div>' +
       '<div class="camfs-top">' +
-        '<button type="button" class="camfs-round" id="camFsClose" aria-label="關閉相機">✕</button>' +
+        '<button type="button" class="camfs-ico" id="camFsClose" aria-label="關閉相機">✕</button>' +
         '<div class="camfs-info"><b id="camFsFolder">—</b><i id="camFsDay">—</i></div>' +
-        '<button type="button" class="camfs-round" id="camFsFlip" aria-label="切換鏡頭">⇄</button>' +
+        '<div class="camfs-pill">' +
+          '<button type="button" class="camfs-pbtn" id="camFsStamp" aria-label="壓日期">📅</button>' +
+          '<button type="button" class="camfs-pbtn on" id="camFsGridBtn" aria-label="九宮格">⊞</button>' +
+        '</div>' +
       '</div>' +
-      '<div class="camfs-date" id="camFsDate"></div>' +
+      '<div class="camfs-stage" id="camFsStage">' +
+        '<div class="camfs-frame" id="camFsFrame">' +
+          '<video id="camVideo" playsinline autoplay muted></video>' +
+          '<div class="camfs-grid" id="camFsGridEl"></div>' +
+          '<div class="camfs-flash" id="camFsFlash"></div>' +
+          '<div class="camfs-badge" id="camFsBadge"></div>' +
+        '</div>' +
+      '</div>' +
       '<div class="camfs-bot">' +
-        '<button type="button" class="camfs-cell" id="camFsAlbum"><span class="cico">🖼</span><i>相簿上傳</i></button>' +
-        '<button type="button" class="camfs-shoot" id="camFsShoot" aria-label="拍照"><span></span></button>' +
-        '<button type="button" class="camfs-cell camfs-last" id="camFsLastBox"><img id="camFsLastImg" alt=""><i id="camFsCount">0</i></button>' +
+        '<div class="camfs-mode"><span class="on">拍照</span><span class="off">錄影</span></div>' +
+        '<div class="camfs-row">' +
+          '<button type="button" class="camfs-cell" id="camFsAlbum" aria-label="相簿上傳">' +
+            '<img id="camFsLastImg" alt=""><span class="cico" id="camFsAlbumIco">🖼</span><i id="camFsCount">0</i>' +
+          '</button>' +
+          '<button type="button" class="camfs-shoot" id="camFsShoot" aria-label="拍照"><span></span></button>' +
+          '<button type="button" class="camfs-cell camfs-flip" id="camFsFlip" aria-label="切換前後鏡頭">' +
+            '<span class="cico">⇄</span><i>翻轉</i>' +
+          '</button>' +
+        '</div>' +
       '</div>' +
       '<div class="camfs-msg" id="camFsMsg"></div>' +
       '<input id="camAlbum" type="file" accept="image/*" multiple hidden>';
@@ -320,12 +342,16 @@
     d.querySelector("#camFsClose").addEventListener("click", closeCam);
     d.querySelector("#camFsShoot").addEventListener("click", shoot);
     d.querySelector("#camFsFlip").addEventListener("click", flip);
-    /* 觀景窗上的日期：點一下可切換「壓／不壓日期」 */
-    d.querySelector("#camFsDate").addEventListener("click", function () {
+    /* 頂部膠囊：📅 切換壓／不壓日期、⊞ 切換九宮格 */
+    d.querySelector("#camFsStamp").addEventListener("click", function () {
       S.stamp = !S.stamp;
       syncOverlay();
       A().render();
       toast(S.stamp ? "拍照時會壓日期" : "拍照時不壓日期");
+    });
+    d.querySelector("#camFsGridBtn").addEventListener("click", function () {
+      S.grid = !S.grid;
+      syncOverlay();
     });
     d.querySelector("#camFsAlbum").addEventListener("click", function () {
       var i = d.querySelector("#camAlbum");
@@ -351,26 +377,34 @@
     var sh = curSheet();
     var f = fsEl.querySelector("#camFsFolder");
     var dy = fsEl.querySelector("#camFsDay");
-    var dt = fsEl.querySelector("#camFsDate");
     var cnt = fsEl.querySelector("#camFsCount");
     var limg = fsEl.querySelector("#camFsLastImg");
+    var ico = fsEl.querySelector("#camFsAlbumIco");
+    var badge = fsEl.querySelector("#camFsBadge");
+    var stampBtn = fsEl.querySelector("#camFsStamp");
+    var gridBtn = fsEl.querySelector("#camFsGridBtn");
+    var gridEl = fsEl.querySelector("#camFsGridEl");
     if (f) f.textContent = "📁 " + folderNo(sh);
     if (dy) dy.textContent = dotDate(S.date) + " · 營建相片/" + folderNo(sh) + "/" + S.date + "/";
     if (cnt) cnt.textContent = String(S.staging.length);
-    if (dt) {
-      dt.textContent = S.stamp ? ("📅 " + dotDate(S.date) + "（已壓日期 · 點此取消）") : ("📅 不壓日期（點此開啟）");
+    if (stampBtn) stampBtn.classList.toggle("on", !!S.stamp);
+    if (gridBtn) gridBtn.classList.toggle("on", S.grid !== false);
+    if (gridEl) gridEl.style.display = (S.grid === false) ? "none" : "block";
+    if (badge) {
+      badge.textContent = S.stamp ? dotDate(S.date) : "";
+      badge.style.display = S.stamp ? "block" : "none";
     }
     if (limg) {
       var last = S.staging[S.staging.length - 1];
       if (last) {
         limg.src = last.dataUrl;
         limg.style.display = "block";
+        if (ico) ico.style.display = "none";
       } else {
         limg.style.display = "none";
+        if (ico) ico.style.display = "block";
       }
     }
-    var fl = fsEl.querySelector("#camFsFlip");
-    if (fl) fl.textContent = S.cam.facing === "environment" ? "⇄" : "⇄";
   }
 
   function showOverlay() {
@@ -481,24 +515,67 @@
     return (screenLand && !frameLand) ? 270 : 90;
   }
 
+  /* 4:3 取景框：在可用區域內置中，橫向 4:3、直向 3:4，範圍外留黑邊 */
+  function layoutFrame() {
+    if (!fsEl) return null;
+    var stage = fsEl.querySelector("#camFsStage");
+    var frame = fsEl.querySelector("#camFsFrame");
+    if (!stage || !frame) return null;
+    var sw = stage.clientWidth, sh = stage.clientHeight;
+    if (!sw || !sh) return null;
+    var land = window.innerWidth > window.innerHeight;
+    var ta = land ? 4 / 3 : 3 / 4;
+    var w = sw, h = Math.round(sw / ta);
+    if (h > sh) { h = sh; w = Math.round(sh * ta); }
+    frame.style.width = w + "px";
+    frame.style.height = h + "px";
+    return { w: w, h: h, land: land, ta: ta };
+  }
+
+  /* 依 4:3 取景框裁切目前畫面，輸出鏡頭可用的 4:3 尺寸 */
+  function captureFrame() {
+    var v = document.getElementById("camVideo");
+    if (!v || !v.videoWidth) return null;
+    var vw = v.videoWidth, vh = v.videoHeight;
+    var land = window.innerWidth > window.innerHeight;
+    var ta = land ? 4 / 3 : 3 / 4;
+    var vLand = vw > vh;
+    var rot = (land === vLand) ? 0 : (land ? 270 : 90);
+    var rw = rot ? vh : vw, rh = rot ? vw : vh;
+    var cw, ch;
+    if (rw / rh > ta) { ch = rh; cw = Math.round(rh * ta); }
+    else { cw = rw; ch = Math.round(rw / ta); }
+    var cv = document.createElement("canvas");
+    cv.width = cw; cv.height = ch;
+    var ctx = cv.getContext("2d");
+    ctx.save();
+    ctx.translate(cw / 2, ch / 2);
+    if (rot) ctx.rotate(rot * Math.PI / 180);
+    ctx.drawImage(v, -vw / 2, -vh / 2, vw, vh);
+    ctx.restore();
+    return { canvas: cv, w: cw, h: ch, rot: rot };
+  }
+
   /* 觀景窗預覽：若影格方向與螢幕不一致，就把 video 轉正（與輸出同步） */
   function applyPreview() {
     var v = document.getElementById("camVideo");
     if (!v) return;
     var vw = v.videoWidth, vh = v.videoHeight;
     if (!vw || !vh) return;
-    var bake = bakeAngle(vw, vh);
+    var f = layoutFrame();
+    if (!f) return;
+    var vLand = vw > vh;
+    var bake = (f.land === vLand) ? 0 : (f.land ? 270 : 90);
     S.cam.bake = bake;
-    var W = window.innerWidth, H = window.innerHeight;
     if (!bake) {
-      v.style.width = ""; v.style.height = "";
-      v.style.left = ""; v.style.top = "";
+      v.style.width = "100%"; v.style.height = "100%";
+      v.style.left = "0"; v.style.top = "0";
       v.style.transform = "";
     } else {
-      v.style.width = H + "px";
-      v.style.height = W + "px";
-      v.style.left = ((W - H) / 2) + "px";
-      v.style.top = ((H - W) / 2) + "px";
+      v.style.width = f.h + "px";
+      v.style.height = f.w + "px";
+      v.style.left = ((f.w - f.h) / 2) + "px";
+      v.style.top = ((f.h - f.w) / 2) + "px";
       v.style.transform = "rotate(" + bake + "deg)";
     }
   }
@@ -506,14 +583,13 @@
   function shoot() {
     var v = document.getElementById("camVideo");
     if (!v || !v.videoWidth) { setMsg("鏡頭尚未就緒，請稍候…"); return; }
-    var vw = v.videoWidth, vh = v.videoHeight;
-    var bake = bakeAngle(vw, vh);
-    var out = drawRotated(v, bake, vw, vh);
+    var out = captureFrame();
+    if (!out) return;
     var dataUrl = out.canvas.toDataURL("image/jpeg", 0.92);
     S.staging.push({
       id: uid(), dataUrl: dataUrl, w: out.w, h: out.h,
       rot: 0, stamp: !!S.stamp, ts: Date.now(),
-      bake: bake, from: "cam", origBytes: null
+      bake: out.rot, from: "cam", origBytes: null
     });
     flash();
     syncOverlay();

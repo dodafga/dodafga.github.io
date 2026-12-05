@@ -195,6 +195,7 @@
   }
 
   var db = load();
+  var camLoaded = false;
 
   function activeSheet() {
     if (!db.sheets.length) return null;
@@ -230,7 +231,14 @@
     if (db.page === "info") { main.innerHTML = renderInfo(); return; }
     if (db.page === "cam") {
       main.innerHTML = window.CAM ? window.CAM.render() : '<section class="card"><div class="card-b">相機模組載入中…</div></section>';
-      if (window.CAM) window.CAM.afterRender();
+      if (window.CAM) {
+        window.CAM.afterRender();
+        /* 從導覽列直接進相機頁時，補載入已歸檔照片（只做一次） */
+        if (!camLoaded) {
+          camLoaded = true;
+          window.CAM.load().then(function () { if (db.page === "cam") render(); });
+        }
+      }
       return;
     }
     var sh = activeSheet();

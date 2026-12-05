@@ -1,0 +1,32 @@
+name: deploy-v2swap2
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-v2swap2.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract v2
+        run: |
+          set -e
+          curl -sSL --fail -o /tmp/v2.tgz "https://static.teamily.ai/files/d20046b8-7027-4513-8532-e185a5a40f3c/v2swap2.tgz?tk=ZmlsZTpkMjAwNDZiOC03MDI3LTQ1MTMtODUzMi1lMTg1YTVhNDBmM2M6MTc5NjUwOTI2MA.M2FiZWQ5OGE0NzM3YzBlYzM0YzZkN2FiMzYxMzc0MDk"
+          ls -la /tmp/v2.tgz
+          mkdir -p v2
+          tar xzf /tmp/v2.tgz -C v2
+          sha256sum v2/index.html v2/cam.js
+          grep -c "20261205j" v2/index.html
+          grep -c "camFsSheetCommit" v2/cam.js
+          node --check v2/cam.js && echo CAM_SYNTAX_OK
+      - name: Commit and self-clean
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@local"
+          git rm -q .github/workflows/deploy-v2swap2.yml
+          git add v2
+          git diff --cached --stat
+          git commit -m "v2: in-camera staging commit button shows total count"
+          git push

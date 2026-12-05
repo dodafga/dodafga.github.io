@@ -8,6 +8,7 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
   position:fixed;inset:0;z-index:9900;background:#000;color:#fff;
   display:none;flex-direction:column;
   -webkit-user-select:none;user-select:none;
+  touch-action:none;-webkit-touch-callout:none;
   padding-top:env(safe-area-inset-top);
   padding-bottom:env(safe-area-inset-bottom);
 }
@@ -242,6 +243,9 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
 .camfs-fauto.on{background:#FFD60A;color:#000}
 .camfs-fauto:active{transform:scale(.92)}
 
+/* 快門右側佔位（與左側確認格同寬，讓快門置中） */
+.camfs-spacer{visibility:hidden;pointer-events:none}
+
 .camfs-zcell .zlab{
   position:static;background:transparent;color:rgba(255,255,255,.55);
   font-size:9px;font-weight:700;min-width:0;height:auto;padding:0;
@@ -251,7 +255,7 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
 @media(orientation:landscape){
   .camfs-zoom{padding:3px 14px 0}
   .camfs-focus{padding:1px 14px 3px}
-  .camfs-zq button{min-width:30px;height:23px;font-size:10.5px}
+  .camfs-zq button{min-width:26px;height:20px;font-size:10px}
 }
 
 /* ---------- 相機內確認列（剛拍的照片） ---------- */
@@ -282,6 +286,7 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
   position:fixed;inset:0;z-index:9950;background:#000;color:#fff;
   display:none;flex-direction:column;
   -webkit-user-select:none;user-select:none;
+  touch-action:none;-webkit-touch-callout:none;
   padding-top:env(safe-area-inset-top);
   padding-bottom:env(safe-area-inset-bottom);
 }
@@ -379,6 +384,7 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
 .camfs-sheet{
   position:absolute;left:0;right:0;bottom:0;z-index:6;
   max-height:72%;display:none;flex-direction:column;
+  touch-action:none;
   background:rgba(18,18,18,.97);border-top:1px solid rgba(255,255,255,.14);
   border-radius:16px 16px 0 0;
   padding-bottom:env(safe-area-inset-bottom);
@@ -442,13 +448,13 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
 .camfs-sbtn:active{transform:scale(.97)}
 
 /* 變焦列：滑桿在左、1×2×3×5× 快速鍵在右（同一列） */
-.camfs-zoom{gap:7px}
-.camfs-zoom input[type=range]{flex:1 1 auto;min-width:60px}
-.camfs-zval{min-width:34px;font-size:11px}
+.camfs-zoom{gap:6px}
+.camfs-zoom input[type=range]{flex:1 1 auto;min-width:0}
+.camfs-zval{min-width:32px;font-size:10.5px}
 .camfs-zq{gap:3px;flex:none}
-.camfs-zq button{min-width:28px;height:24px;padding:0 5px;font-size:10.5px;border-radius:12px}
+.camfs-zq button{min-width:26px;height:20px;padding:0 5px;font-size:10px;border-radius:10px}
 @media(max-width:400px){
-  .camfs-zq button{min-width:25px;padding:0 4px;font-size:10px}
-  .camfs-zval{min-width:30px;font-size:10px}
-  .camfs-zoom{gap:5px;padding-left:12px;padding-right:12px}
+  .camfs-zq button{min-width:24px;height:19px;padding:0 4px;font-size:9.5px}
+  .camfs-zval{min-width:28px;font-size:10px}
+  .camfs-zoom{gap:4px;padding-left:12px;padding-right:12px}
 }

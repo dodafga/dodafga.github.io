@@ -321,13 +321,13 @@
       '</div>' +
       '<div class="camfs-zoom">' +
         '<input type="range" id="camFsZoom" min="1" max="5" step="0.1" value="1" aria-label="變焦">' +
-        '<span class="camfs-zval" id="camFsZoomVal">1.0×</span>' +
         '<div class="camfs-zq" id="camFsZq">' +
           '<button type="button" data-z="1">1×</button>' +
           '<button type="button" data-z="2">2×</button>' +
           '<button type="button" data-z="3">3×</button>' +
           '<button type="button" data-z="5">5×</button>' +
         '</div>' +
+        '<span class="camfs-zval" id="camFsZoomVal">1.0×</span>' +
       '</div>' +
       '<div class="camfs-bot">' +
         '<div class="camfs-mode"><span class="on">拍照</span><span class="off">錄影</span></div>' +
@@ -336,9 +336,7 @@
             '<img id="camFsLastImg" alt=""><span class="cico" id="camFsAlbumIco">🖼</span><i id="camFsCount">0</i>' +
           '</button>' +
           '<button type="button" class="camfs-shoot" id="camFsShoot" aria-label="拍照"><span></span></button>' +
-          '<button type="button" class="camfs-cell camfs-zcell" id="camFsZcell" aria-label="變焦倍率">' +
-            '<span class="cico" id="camFsZcellTxt">1×</span><i class="zlab">倍率</i>' +
-          '</button>' +
+          '<span class="camfs-cell camfs-spacer" aria-hidden="true"></span>' +
         '</div>' +
       '</div>' +
       '<div class="camfs-sheet" id="camFsSheet">' +
@@ -433,11 +431,6 @@
     /* 變焦：滑桿 */
     var sl = d.querySelector("#camFsZoom");
     sl.addEventListener("input", function () { setZoom(parseFloat(sl.value)); });
-    /* 變焦：右側格子循環 1→2→3→5 */
-    d.querySelector("#camFsZcell").addEventListener("click", function () {
-      var seq = [1, 2, 3, 5], i = seq.indexOf(nearestStep(S.zoom));
-      setZoom(seq[(i + 1) % seq.length]);
-    });
 
     /* 對焦：點按畫面任意位置 → 以該點為中心自動對焦 */
     var frame = d.querySelector("#camFsFrame");
@@ -520,11 +513,9 @@
     if (!fsEl) return;
     var sl = fsEl.querySelector("#camFsZoom");
     var val = fsEl.querySelector("#camFsZoomVal");
-    var cell = fsEl.querySelector("#camFsZcellTxt");
     var z = S.zoom || 1;
     if (sl && Math.abs(parseFloat(sl.value) - z) > 0.05) sl.value = String(z);
     if (val) val.textContent = z.toFixed(1) + "×";
-    if (cell) cell.textContent = (Math.round(z * 10) % 10 === 0 ? Math.round(z) : z.toFixed(1)) + "×";
     var qs = fsEl.querySelectorAll("#camFsZq [data-z]");
     for (var i = 0; i < qs.length; i++) {
       var v = parseFloat(qs[i].getAttribute("data-z"));
@@ -992,7 +983,7 @@
         '<div class="alblb-info"><b id="albLbName">—</b><i id="albLbMeta">—</i></div>' +
         '<button type="button" class="alblb-ico" id="albLbDl" aria-label="下載">⬇</button>' +
       '</div>' +
-      '<div class="alblb-stage" id="albLbStage">' +
+      '<div class="alblb-stage" id="albLbStage" data-zoomable>' +
         '<img id="albLbImg" alt="">' +
         '<button type="button" class="alblb-nav prev" id="albLbPrev" aria-label="上一張">‹</button>' +
         '<button type="button" class="alblb-nav next" id="albLbNext" aria-label="下一張">›</button>' +
@@ -1089,7 +1080,7 @@
         '<button type="button" class="camrv-ico" id="camRvRot" aria-label="轉向">↻</button>' +
         '<button type="button" class="camrv-ico" id="camRvStamp" aria-label="壓日期">📅</button>' +
       '</div>' +
-      '<div class="camrv-stage" id="camRvStage">' +
+      '<div class="camrv-stage" id="camRvStage" data-zoomable>' +
         '<img id="camRvImg" alt="">' +
         '<button type="button" class="camrv-nav prev" id="camRvPrev" aria-label="上一張">‹</button>' +
         '<button type="button" class="camrv-nav next" id="camRvNext" aria-label="下一張">›</button>' +

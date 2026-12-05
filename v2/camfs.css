@@ -458,3 +458,28 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
   .camfs-zval{min-width:28px;font-size:10px}
   .camfs-zoom{gap:4px;padding-left:12px;padding-right:12px}
 }
+
+/* ---------- 相機內暫存區：單張預覽 ---------- */
+.camfs-single{display:flex;flex-direction:column;gap:8px;padding-top:2px}
+.camfs-sview{position:relative;width:100%;aspect-ratio:4/3;max-height:38vh;margin:0 auto;
+  background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.camfs-sview img{max-width:100%;max-height:100%;object-fit:contain;display:block;transition:transform .18s ease}
+.camfs-sview .camfs-sstamp{position:absolute;right:2.1%;bottom:3.4%;font-size:12px;font-weight:800;
+  color:#FF7505;font-family:'DS-Digital','Courier New',ui-monospace,monospace}
+.camfs-srot{position:absolute;left:6px;top:6px;padding:1px 6px;border-radius:8px;
+  background:rgba(0,0,0,.6);color:#fff;font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.camfs-snav{display:flex;align-items:center;justify-content:center;gap:10px}
+.camfs-sarrow{
+  appearance:none;cursor:pointer;font-family:inherit;flex:0 0 auto;
+  height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.1);color:#fff;font-size:12px;font-weight:700;line-height:1;
+}
+.camfs-sarrow[disabled]{opacity:.32;cursor:not-allowed}
+.camfs-scount{font-size:12.5px;font-weight:800;color:rgba(255,255,255,.85);
+  font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
+.camfs-scount b{color:#FFD60A;font-size:14px}
+.camfs-single .camfs-smeta{font-size:10px;color:rgba(255,255,255,.5);text-align:center}
+.camfs-single .camfs-sctrl button{height:32px;font-size:11.5px;font-weight:700}
+@media(max-height:520px){
+  .camfs-sview{max-height:30vh}
+}

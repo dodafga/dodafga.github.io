@@ -181,3 +181,26 @@
   .alb-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
   .alblb-nav{width:38px;height:38px;font-size:22px}
 }
+
+/* ---------- 頁面暫存區：單張預覽 ---------- */
+.stg-single{display:flex;flex-direction:column;gap:9px}
+.stg-view{position:relative;width:100%;max-width:560px;margin:0 auto;aspect-ratio:4/3;
+  background:#0d0f11;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.stg-view img{max-width:100%;max-height:100%;object-fit:contain;display:block;transition:transform .18s ease}
+.stg-stamp{position:absolute;right:2.1%;bottom:3.4%;font-size:13px;font-weight:800;color:#FF7505;
+  font-family:'DS-Digital','Courier New',ui-monospace,monospace;letter-spacing:.5px}
+.stg-rot{position:absolute;left:7px;top:7px;padding:1px 6px;border-radius:8px;
+  background:rgba(0,0,0,.6);color:#fff;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.stg-nav{display:flex;align-items:center;justify-content:center;gap:12px}
+.stg-nav .btn.sm{min-width:88px}
+.stg-nav .btn.sm[disabled]{opacity:.38;cursor:not-allowed}
+.stg-count{font-size:13px;font-weight:800;color:#3a444e;font-variant-numeric:tabular-nums;min-width:56px;text-align:center}
+.stg-count b{color:#a85a0e;font-size:15px}
+.stg-meta{text-align:center;font-size:11px;color:#8a949e;font-variant-numeric:tabular-nums}
+.stg-ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.stg-ctrl .btn.sm{font-size:11.5px;padding:5px 10px}
+@media(max-width:400px){
+  .stg-nav{gap:8px}
+  .stg-nav .btn.sm{min-width:74px;font-size:11.5px;padding:5px 8px}
+  .stg-ctrl .btn.sm{font-size:11px;padding:5px 8px}
+}

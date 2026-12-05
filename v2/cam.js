@@ -250,10 +250,65 @@
     focusAuto: true,
     view: "cam",           /* cam | album */
     staging: [],
+    stgIdx: 0,             /* 暫存區單張預覽：目前顯示第幾張 */
     photos: [],
     busy: false,
     cam: { on: false, stream: null, facing: "environment", err: "", w: 0, h: 0, bake: 0, nativeZoom: false }
   };
+
+  /* ---------- 暫存區單張預覽：索引維護 ---------- */
+  function stgClamp() {
+    var n = S.staging.length;
+    if (!n) { S.stgIdx = 0; return 0; }
+    if (S.stgIdx > n - 1) S.stgIdx = n - 1;
+    if (S.stgIdx < 0) S.stgIdx = 0;
+    return S.stgIdx;
+  }
+  function stgCur() {
+    if (!S.staging.length) return null;
+    return S.staging[stgClamp()] || null;
+  }
+  function stgGo(delta) {
+    if (!S.staging.length) return;
+    var i = stgClamp() + delta;
+    if (i < 0) i = 0;
+    if (i > S.staging.length - 1) i = S.staging.length - 1;
+    S.stgIdx = i;
+    A().render();
+    if (fsEl && fsEl.classList.contains("on")) { syncOverlay(); renderSheet(); }
+  }
+  function stgRot() {
+    var it = stgCur();
+    if (!it) return;
+    it.rot = ((it.rot || 0) + 90) % 360;
+    A().render();
+    if (fsEl && fsEl.classList.contains("on")) { syncOverlay(); renderSheet(); }
+  }
+  function stgStamp() {
+    var it = stgCur();
+    if (!it) return;
+    it.stamp = !it.stamp;
+    A().render();
+    if (fsEl && fsEl.classList.contains("on")) { syncOverlay(); renderSheet(); }
+  }
+  function stgDel() {
+    var it = stgCur();
+    if (!it) return;
+    S.staging = S.staging.filter(function (x) { return x.id !== it.id; });
+    stgClamp();
+    A().render();
+    if (fsEl && fsEl.classList.contains("on")) { syncOverlay(); renderSheet(); }
+    toast("已移除 1 張（剩 " + S.staging.length + " 張）");
+  }
+  function stgClear() {
+    if (!S.staging.length) return;
+    if (!confirm("確定清空暫存區的 " + S.staging.length + " 張照片？")) return;
+    S.staging = [];
+    S.stgIdx = 0;
+    A().render();
+    if (fsEl && fsEl.classList.contains("on")) { syncOverlay(); renderSheet(); }
+    toast("已清空暫存區");
+  }
 
   function db() { return A().getDB(); }
   function sheetById(id) {
@@ -387,12 +442,7 @@
     /* 暫存區面板 */
     d.querySelector("#camFsSheetClose").addEventListener("click", closeSheet);
     d.querySelector("#camFsSheetClear").addEventListener("click", function () {
-      if (!S.staging.length) return;
-      if (!confirm("確定清空暫存區的 " + S.staging.length + " 張照片？")) return;
-      S.staging = [];
-      syncOverlay();
-      closeSheet();
-      toast("已清空暫存區");
+      stgClear();
     });
     d.querySelector("#camFsSheetCommit").addEventListener("click", function () {
       if (!S.staging.length) { toast("暫存區沒有照片", "bad"); return; }
@@ -403,23 +453,11 @@
       var b = e.target.closest ? e.target.closest("[data-sact]") : null;
       if (!b) return;
       var act = b.getAttribute("data-sact");
-      var id = b.getAttribute("data-sid");
-      var it = S.staging.filter(function (x) { return x.id === id; })[0];
-      if (act === "open") {
-        var si = -1;
-        for (var k = 0; k < S.staging.length; k++) { if (S.staging[k].id === id) { si = k; break; } }
-        if (si >= 0) openReview(si);
-        return;
-      }
-      if (!it) return;
-      if (act === "rot") { it.rot = ((it.rot || 0) + 90) % 360; }
-      else if (act === "stamp") { it.stamp = !it.stamp; }
-      else if (act === "del") {
-        S.staging = S.staging.filter(function (x) { return x.id !== id; });
-        toast("已移除 1 張");
-      }
-      syncOverlay();
-      renderSheet();
+      if (act === "prev") { stgGo(-1); return; }
+      if (act === "next") { stgGo(1); return; }
+      if (act === "rot") { stgRot(); return; }
+      if (act === "stamp") { stgStamp(); return; }
+      if (act === "del") { stgDel(); return; }
     });
 
     /* 變焦：快速鍵 */
@@ -624,22 +662,29 @@
       body.innerHTML = '<div class="camfs-sheet-empty">暫存區是空的。拍完照會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
       return;
     }
-    var h = '<div class="camfs-sgrid">';
-    S.staging.forEach(function (it, i) {
-      var rot = ((it.rot || 0) % 360 + 360) % 360;
-      h += '<div class="camfs-sitem">' +
-        '<button type="button" class="camfs-sth" data-sact="open" data-sid="' + esc(it.id) + '">' +
-          '<img src="' + it.dataUrl + '" alt="" style="transform:rotate(' + rot + 'deg)">' +
-          '<span class="camfs-sidx">' + (i + 1) + '</span>' +
-          (it.stamp ? '<span class="camfs-sstamp">' + esc(dotDate(S.date)) + '</span>' : '') +
-        '</button>' +
-        '<div class="camfs-smeta">' + it.w + '×' + it.h + (it.zoom && it.zoom > 1 ? ' · ' + it.zoom + '×' : '') + '</div>' +
-        '<div class="camfs-sctrl">' +
-          '<button type="button" data-sact="rot" data-sid="' + esc(it.id) + '">↻</button>' +
-          '<button type="button" class="' + (it.stamp ? 'on' : '') + '" data-sact="stamp" data-sid="' + esc(it.id) + '">📅</button>' +
-          '<button type="button" class="del" data-sact="del" data-sid="' + esc(it.id) + '">✕</button>' +
-        '</div></div>';
-    });
+    /* 單張預覽：一次只顯示一張，可上一張／下一張、轉 90 度 */
+    var i = stgClamp();
+    var it = S.staging[i];
+    var rot = ((it.rot || 0) % 360 + 360) % 360;
+    var n = S.staging.length;
+    var h = '<div class="camfs-single">';
+    h += '<div class="camfs-sview">' +
+      '<img src="' + it.dataUrl + '" alt="" style="transform:rotate(' + rot + 'deg)">' +
+      (it.stamp ? '<span class="camfs-sstamp">' + esc(dotDate(S.date)) + '</span>' : '') +
+      '<span class="camfs-srot">' + rot + '°</span>' +
+      '</div>';
+    h += '<div class="camfs-snav">' +
+      '<button type="button" class="camfs-sarrow" data-sact="prev"' + (i <= 0 ? ' disabled' : '') + '>‹ 上一張</button>' +
+      '<span class="camfs-scount"><b>' + (i + 1) + '</b> / ' + n + '</span>' +
+      '<button type="button" class="camfs-sarrow" data-sact="next"' + (i >= n - 1 ? ' disabled' : '') + '>下一張 ›</button>' +
+      '</div>';
+    h += '<div class="camfs-smeta">' + it.w + '×' + it.h + (it.zoom && it.zoom > 1 ? ' · ' + it.zoom + '×' : '') +
+      (it.from === "cam" ? ' · 相機' : ' · 相簿') + '</div>';
+    h += '<div class="camfs-sctrl">' +
+      '<button type="button" data-sact="rot">↻ 轉 90°</button>' +
+      '<button type="button" class="' + (it.stamp ? 'on' : '') + '" data-sact="stamp">📅 壓日期</button>' +
+      '<button type="button" class="del" data-sact="del">✕ 移除</button>' +
+      '</div>';
     h += '</div>';
     body.innerHTML = h;
   }
@@ -834,8 +879,10 @@
       rot: 0, stamp: !!S.stamp, ts: Date.now(),
       bake: out.rot, from: "cam", origBytes: null, zoom: S.zoom || 1
     });
+    S.stgIdx = S.staging.length - 1;
     flash();
     syncOverlay();
+    A().render();
     toast("已加入暫存區（" + S.staging.length + " 張）");
   }
 
@@ -861,6 +908,7 @@
     });
     return Promise.all(jobs).then(function (items) {
       S.staging = S.staging.concat(items);
+      S.stgIdx = S.staging.length - 1;
       if (fsEl && fsEl.classList.contains("on")) syncOverlay();
       A().render();
       toast("已加入暫存區（" + S.staging.length + " 張）");
@@ -899,6 +947,7 @@
     Promise.all(jobs).then(function (recs) {
       S.photos = S.photos.concat(recs);
       S.staging = [];
+      S.stgIdx = 0;
       S.busy = false;
       A().render();
       toast("已歸檔 " + recs.length + " 張到「" + no + " / " + date + "」");
@@ -1341,8 +1390,44 @@
     });
     h += '</div></div>';
 
+    /* ② 暫存區（單張預覽） */
+    var stgN = S.staging.length;
+    var stgI = stgClamp();
+    var stgIt = stgN ? S.staging[stgI] : null;
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 暫存區</div><div class="spacer"></div>' +
+      '<div class="badge sm">' + stgN + ' 張</div></div>';
+    if (!stgN) {
+      h += '<div class="tbl-empty boxed">暫存區是空的。按下方「開啟相機」拍照，拍完會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
+    } else {
+      var srot = ((stgIt.rot || 0) % 360 + 360) % 360;
+      h += '<div class="stg-single">';
+      h += '<div class="stg-view"><img src="' + stgIt.dataUrl + '" alt="" style="transform:rotate(' + srot + 'deg)">' +
+        (stgIt.stamp ? '<span class="stg-stamp">' + esc(dotDate(S.date)) + '</span>' : '') +
+        '<span class="stg-rot">' + srot + '°</span></div>';
+      h += '<div class="stg-nav">' +
+        '<button type="button" class="btn sm" data-cam="sprev"' + (stgI <= 0 ? ' disabled' : '') + '>‹ 上一張</button>' +
+        '<span class="stg-count"><b>' + (stgI + 1) + '</b> / ' + stgN + '</span>' +
+        '<button type="button" class="btn sm" data-cam="snext"' + (stgI >= stgN - 1 ? ' disabled' : '') + '>下一張 ›</button>' +
+        '</div>';
+      h += '<div class="stg-meta">' + stgIt.w + '×' + stgIt.h +
+        (stgIt.zoom && stgIt.zoom > 1 ? ' · ' + stgIt.zoom + '×' : '') +
+        (stgIt.from === "cam" ? ' · 相機' : ' · 相簿') + '</div>';
+      h += '<div class="stg-ctrl">' +
+        '<button type="button" class="btn sm" data-cam="srot">↻ 轉 90°</button>' +
+        '<button type="button" class="btn sm' + (stgIt.stamp ? ' primary' : '') + '" data-cam="ststamp">📅 壓日期</button>' +
+        '<button type="button" class="btn sm" data-cam="sopen" data-id="' + esc(stgIt.id) + '">🔍 看大圖</button>' +
+        '<button type="button" class="xbtn" data-cam="sdel" title="移除這一張">×</button>' +
+        '</div>';
+      h += '</div>';
+      h += '<div class="btnrow" style="margin-top:10px">' +
+        '<button type="button" class="btn ghost sm" data-cam="sclear">清空暫存區</button>' +
+        '<button type="button" class="btn primary" data-cam="commit"' + (S.busy ? ' disabled' : '') + '>☁ 歸檔（' + stgN + ' 張）</button>' +
+        '</div>';
+    }
+    h += '</div>';
+
     /* ③ 拍照 */
-    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 拍照（App 內建相機）</div><div class="spacer"></div>' +
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">④ 拍照（App 內建相機）</div><div class="spacer"></div>' +
       '<span class="muted-sm">' + (S.cam.on ? "鏡頭使用中" : "全螢幕 4:3 取景") + '</span></div>';
     h += '<div class="cam-native">';
     h += '<button type="button" class="cam-big" data-cam="opencam"><span class="cam-big-ico">📷</span>' +
@@ -1361,8 +1446,8 @@
     h += '</div>';
     h += '</div>';
 
-    /* ③ 已歸檔 */
-    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 已歸檔</div><div class="spacer"></div>' +
+    /* ④ 已歸檔 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">⑤ 已歸檔</div><div class="spacer"></div>' +
       '<div class="badge sm">' + dayList.length + ' 張 · ' + esc(dotDate(S.date)) + '</div></div>';
     if (!dayList.length) {
       h += '<div class="tbl-empty boxed">這個日期還沒有照片。</div>';
@@ -1420,6 +1505,12 @@
       A().render(); return;
     }
     if (act === "opencam") { openCam(); return; }
+    if (act === "sprev") { stgGo(-1); return; }
+    if (act === "snext") { stgGo(1); return; }
+    if (act === "srot") { stgRot(); return; }
+    if (act === "ststamp") { stgStamp(); return; }
+    if (act === "sdel") { stgDel(); return; }
+    if (act === "sclear") { stgClear(); return; }
     if (act === "sopen") {
       var si = -1;
       for (var k = 0; k < S.staging.length; k++) { if (S.staging[k].id === id) { si = k; break; } }

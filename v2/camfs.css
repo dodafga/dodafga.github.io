@@ -1,0 +1,131 @@
+/* ============================================================
+   全螢幕相機覆蓋層（App 內建相機）
+   ============================================================ */
+html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;height:100%}
+
+.camfs{
+  position:fixed;inset:0;z-index:9900;background:#000;color:#fff;
+  display:none;flex-direction:column;
+  -webkit-user-select:none;user-select:none;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.camfs.on{display:flex}
+
+.camfs video{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;background:#000;display:block;
+  transform-origin:center center;
+}
+
+/* 九宮格輔助線 */
+.camfs-grid{
+  position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(to right,transparent 33.2%,rgba(255,255,255,.28) 33.3%,rgba(255,255,255,.28) 33.5%,transparent 33.6%,
+      transparent 66.2%,rgba(255,255,255,.28) 66.3%,rgba(255,255,255,.28) 66.5%,transparent 66.6%),
+    linear-gradient(to bottom,transparent 33.2%,rgba(255,255,255,.28) 33.3%,rgba(255,255,255,.28) 33.5%,transparent 33.6%,
+      transparent 66.2%,rgba(255,255,255,.28) 66.3%,rgba(255,255,255,.28) 66.5%,transparent 66.6%);
+}
+
+/* 快門閃光 */
+.camfs-flash{
+  position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;
+}
+.camfs-flash.go{animation:camFlash .42s ease-out}
+@keyframes camFlash{
+  0%{opacity:.92}
+  100%{opacity:0}
+}
+
+/* 上方列 */
+.camfs-top{
+  position:relative;z-index:3;display:flex;align-items:center;gap:10px;
+  padding:12px 14px;background:linear-gradient(to bottom,rgba(0,0,0,.55),transparent);
+}
+.camfs-round{
+  appearance:none;cursor:pointer;flex:none;
+  width:42px;height:42px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.42);background:rgba(0,0,0,.32);
+  color:#fff;font-size:17px;line-height:1;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;
+  transition:.15s;
+}
+.camfs-round:active{transform:scale(.92);background:rgba(0,0,0,.55)}
+.camfs-info{flex:1;min-width:0;text-align:center;line-height:1.35}
+.camfs-info b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camfs-info i{display:block;font-style:normal;font-size:10.5px;color:rgba(255,255,255,.66);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr}
+
+/* 觀景窗上的日期提示（點一下可切換壓／不壓日期） */
+.camfs-date{
+  position:absolute;right:3.4vw;bottom:calc(20vh + 26px);z-index:3;
+  display:block;font-size:clamp(11px,2.1vw,14px);font-weight:800;color:#FF7505;
+  padding:.3em .55em;background:rgba(0,0,0,.4);border-radius:4px;
+  border:1px solid rgba(255,117,5,.5);letter-spacing:.02em;cursor:pointer;
+  white-space:nowrap;
+}
+
+/* 下方控制列 */
+.camfs-bot{
+  position:relative;z-index:3;margin-top:auto;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:18px 20px calc(20px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,rgba(0,0,0,.62),transparent);
+}
+.camfs-cell{
+  appearance:none;font-family:inherit;cursor:pointer;flex:none;
+  width:64px;height:64px;border-radius:13px;
+  border:1.5px solid rgba(255,255,255,.34);background:rgba(255,255,255,.1);
+  color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  position:relative;overflow:hidden;transition:.15s;
+}
+.camfs-cell:active{transform:scale(.94)}
+.camfs-cell .cico{font-size:21px;line-height:1}
+.camfs-cell i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.02em}
+.camfs-last{padding:0}
+.camfs-last img{width:100%;height:100%;object-fit:cover;display:none}
+.camfs-last i{
+  position:absolute;right:-1px;bottom:-1px;min-width:19px;height:19px;padding:0 4px;
+  border-radius:9px;background:#FF7505;color:#fff;font-size:10px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;line-height:1;
+}
+
+.camfs-shoot{
+  appearance:none;cursor:pointer;flex:none;
+  width:78px;height:78px;border-radius:50%;
+  border:3px solid rgba(255,255,255,.88);background:transparent;
+  display:flex;align-items:center;justify-content:center;
+  transition:.12s;padding:0;
+}
+.camfs-shoot span{
+  display:block;width:62px;height:62px;border-radius:50%;background:#fff;
+  transition:.12s;
+}
+.camfs-shoot:active span{transform:scale(.86);background:#e8e8e8}
+.camfs-shoot:active{border-color:#fff}
+
+.camfs-msg{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
+  display:none;max-width:min(84vw,420px);text-align:center;
+  padding:13px 17px;border-radius:11px;background:rgba(0,0,0,.72);
+  border:1px solid rgba(255,255,255,.16);
+  font-size:12.5px;line-height:1.65;color:#fff;
+}
+
+@media(max-width:520px){
+  .camfs-cell{width:58px;height:58px;border-radius:11px}
+  .camfs-cell .cico{font-size:19px}
+  .camfs-shoot{width:70px;height:70px}
+  .camfs-shoot span{width:55px;height:55px}
+}
+
+/* 橫向：把控制列收窄，避免擋住觀景窗 */
+@media(orientation:landscape) and (max-height:520px){
+  .camfs-top{padding:8px 12px}
+  .camfs-bot{padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+  .camfs-shoot{width:64px;height:64px}
+  .camfs-shoot span{width:50px;height:50px}
+  .camfs-cell{width:54px;height:54px}
+  .camfs-date{bottom:calc(16px + 64px + 10px);font-size:clamp(13px,2.2vw,20px)}
+}

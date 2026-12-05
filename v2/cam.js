@@ -1,11 +1,13 @@
 /* ============================================================
-   時間相機 (Time Camera) — v2
-   - 使用手機「原生相機（系統相機）」拍照，可連續拍多張
-   - 一個紀錄表 = 一個資料夾；資料夾內以日期分類
-   - 資料夾名稱／標籤 = 紀錄表編號
-   - 可選壓不壓日期
-   - 暫存區可轉向、壓日期
-   - 未轉向且未壓日期時，直接輸出原生相片原始位元組（EXIF 完整保留）
+   時間相機 (Time Camera) — v2 內建相機版
+   1. 網頁自己開鏡頭（getUserMedia），全螢幕取景；觀景窗／快門／
+      切換前後鏡頭／拍後縮圖，盡量模仿手機原生相機。
+   2. 輸出 JPEG、鏡頭原生解析度、含 EXIF 拍攝時間。
+   3. 壓日期時，日期依照片實際方向水平書寫（橫拍不會倒著或側著）。
+   4. 相機按鈕旁一格為「相簿上傳」，可一次選多張。
+   5. 一個紀錄表 = 一個資料夾；資料夾內以日期分類；
+      資料夾名稱／標籤 = 紀錄表編號；可在相機內切換。
+   6. 暫存區可轉向、壓日期。
    ============================================================ */
 (function () {
   "use strict";
@@ -74,8 +76,7 @@
   }
 
   /* ---------- EXIF（APP1）----------
-     僅在「有轉向」或「有壓日期」而必須重新編碼時使用，
-     讓重編碼後的檔案仍帶有拍攝時間等 EXIF。 */
+     重編碼後仍寫入拍攝時間與 Orientation=1（影像已轉正）。 */
   function exifApp1(dtStr) {
     function ascii(s) {
       var a = [];
@@ -176,8 +177,49 @@
     });
   }
 
-  /* 依 rot（0/90/180/270）與是否壓日期，輸出最終 JPEG bytes。
-     若「未轉向且未壓日期」，直接回傳原生相片原始位元組（EXIF 完整保留）。 */
+  /* 把來源（video / img）旋轉 deg 度後畫到新 canvas，回傳轉正後的尺寸。 */
+  function drawRotated(src, deg, w0, h0) {
+    var r = ((deg % 360) + 360) % 360;
+    var swap = r === 90 || r === 270;
+    var w = swap ? h0 : w0, h = swap ? w0 : h0;
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    var ctx = cv.getContext("2d");
+    ctx.save();
+    if (r === 90) { ctx.translate(w, 0); ctx.rotate(Math.PI / 2); }
+    else if (r === 180) { ctx.translate(w, h); ctx.rotate(Math.PI); }
+    else if (r === 270) { ctx.translate(0, h); ctx.rotate(-Math.PI / 2); }
+    ctx.drawImage(src, 0, 0, w0, h0);
+    ctx.restore();
+    return { canvas: cv, w: w, h: h };
+  }
+
+  /* 壓日期：一律在「轉正後」的座標系右下角水平書寫，
+     所以橫拍時日期是正的、不會側著或倒著。 */
+  function stampOn(cv, w, h, dateISO) {
+    var txt = dotDate(dateISO);
+    if (!txt) return;
+    var ctx = cv.getContext("2d");
+    var short = Math.min(w, h);
+    var fs = Math.max(16, Math.round(short * 0.036));
+    ctx.save();
+    ctx.font = "700 " + fs + "px -apple-system,'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "alphabetic";
+    var tw = ctx.measureText(txt).width;
+    var mx = Math.round(w * 0.022), my = Math.round(h * 0.022);
+    var padX = Math.round(fs * 0.42), padY = Math.round(fs * 0.34);
+    var bw = tw + padX * 2, bh = fs + padY * 2;
+    var bx = w - mx - bw, by = h - my - bh;
+    ctx.fillStyle = "rgba(0,0,0,.34)";
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = "#FF7505";
+    ctx.fillText(txt, w - mx - padX, by + padY + fs * 0.84);
+    ctx.restore();
+  }
+
+  /* 依 rot 與是否壓日期輸出最終 JPEG bytes。
+     相簿上傳且未轉向、未壓日期時，直接回傳原始位元組（EXIF 完整保留）。 */
   function renderFinal(item, dateISO) {
     var rot = ((item.rot || 0) % 360 + 360) % 360;
     if (rot === 0 && !item.stamp && item.origBytes) {
@@ -186,38 +228,14 @@
       });
     }
     return loadImg(item.dataUrl).then(function (im) {
-      var swap = rot === 90 || rot === 270;
-      var w = swap ? im.height : im.width;
-      var h = swap ? im.width : im.height;
-      var cv = document.createElement("canvas");
-      cv.width = w; cv.height = h;
-      var ctx = cv.getContext("2d");
-      ctx.save();
-      if (rot === 90) { ctx.translate(w, 0); ctx.rotate(Math.PI / 2); }
-      else if (rot === 180) { ctx.translate(w, h); ctx.rotate(Math.PI); }
-      else if (rot === 270) { ctx.translate(0, h); ctx.rotate(-Math.PI / 2); }
-      ctx.drawImage(im, 0, 0);
-      ctx.restore();
-
-      if (item.stamp) {
-        var txt = dotDate(dateISO);
-        var short = Math.min(w, h);
-        var fs = Math.max(14, Math.round(short * 0.035));
-        ctx.font = "700 " + fs + "px -apple-system,'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
-        ctx.textAlign = "right";
-        ctx.textBaseline = "bottom";
-        var mx = Math.round(w * 0.022), my = Math.round(h * 0.022);
-        var tw = ctx.measureText(txt).width;
-        ctx.fillStyle = "rgba(0,0,0,.35)";
-        ctx.fillRect(w - mx - tw - fs * 0.5, h - my - fs * 1.35, tw + fs, fs * 1.55);
-        ctx.fillStyle = "#FF7505";
-        ctx.fillText(txt, w - mx, h - my);
-      }
-
-      var dataUrl = cv.toDataURL("image/jpeg", 0.92);
+      var w0 = im.naturalWidth || im.width;
+      var h0 = im.naturalHeight || im.height;
+      var out = drawRotated(im, rot, w0, h0);
+      if (item.stamp) stampOn(out.canvas, out.w, out.h, dateISO);
+      var dataUrl = out.canvas.toDataURL("image/jpeg", 0.92);
       var bytes = dataUrlToBytes(dataUrl);
       var finalBytes = injectExif(bytes, nowStamp());
-      return { bytes: finalBytes, w: w, h: h, dataUrl: bytesToDataUrl(finalBytes), native: false };
+      return { bytes: finalBytes, w: out.w, h: out.h, dataUrl: bytesToDataUrl(finalBytes), native: false };
     });
   }
 
@@ -225,13 +243,11 @@
   var S = {
     sheetId: null,
     date: "",
-    stamp: false,   /* 預設不壓日期：原生相機照片保留原始檔（EXIF 完整） */
-    cont: true,          /* 連續拍攝：拍完自動再開相機 */
+    stamp: false,          /* 可選壓不壓日期 */
     staging: [],
     photos: [],
-    err: "",
     busy: false,
-    lastCount: 0
+    cam: { on: false, stream: null, facing: "environment", err: "", w: 0, h: 0 }
   };
 
   function db() { return A().getDB(); }
@@ -271,28 +287,247 @@
     return out;
   }
 
-  /* ---------- 原生相機 ---------- */
-  function fileInput() { return document.getElementById("camFile"); }
+  /* ============================================================
+     全螢幕相機（覆蓋層，獨立於頁面 render 之外，避免重繪斷流）
+     ============================================================ */
+  var fsEl = null;
 
-  function openNative() {
-    var el = fileInput();
-    if (!el) { toast("相機元件尚未就緒，請稍候再試", "bad"); return; }
-    try { el.value = ""; } catch (e) {}
-    el.click();
+  function buildOverlay() {
+    if (fsEl) return fsEl;
+    var d = document.createElement("div");
+    d.className = "camfs";
+    d.id = "camFs";
+    d.innerHTML =
+      '<video id="camVideo" playsinline autoplay muted></video>' +
+      '<div class="camfs-grid"></div>' +
+      '<div class="camfs-flash" id="camFsFlash"></div>' +
+      '<div class="camfs-top">' +
+        '<button type="button" class="camfs-round" id="camFsClose" aria-label="關閉相機">✕</button>' +
+        '<div class="camfs-info"><b id="camFsFolder">—</b><i id="camFsDay">—</i></div>' +
+        '<button type="button" class="camfs-round" id="camFsFlip" aria-label="切換鏡頭">⇄</button>' +
+      '</div>' +
+      '<div class="camfs-date" id="camFsDate"></div>' +
+      '<div class="camfs-bot">' +
+        '<button type="button" class="camfs-cell" id="camFsAlbum"><span class="cico">🖼</span><i>相簿上傳</i></button>' +
+        '<button type="button" class="camfs-shoot" id="camFsShoot" aria-label="拍照"><span></span></button>' +
+        '<button type="button" class="camfs-cell camfs-last" id="camFsLastBox"><img id="camFsLastImg" alt=""><i id="camFsCount">0</i></button>' +
+      '</div>' +
+      '<div class="camfs-msg" id="camFsMsg"></div>' +
+      '<input id="camAlbum" type="file" accept="image/*" multiple hidden>';
+    document.body.appendChild(d);
+    fsEl = d;
+
+    d.querySelector("#camFsClose").addEventListener("click", closeCam);
+    d.querySelector("#camFsShoot").addEventListener("click", shoot);
+    d.querySelector("#camFsFlip").addEventListener("click", flip);
+    /* 觀景窗上的日期：點一下可切換「壓／不壓日期」 */
+    d.querySelector("#camFsDate").addEventListener("click", function () {
+      S.stamp = !S.stamp;
+      syncOverlay();
+      A().render();
+      toast(S.stamp ? "拍照時會壓日期" : "拍照時不壓日期");
+    });
+    d.querySelector("#camFsAlbum").addEventListener("click", function () {
+      var i = d.querySelector("#camAlbum");
+      try { i.value = ""; } catch (e) {}
+      i.click();
+    });
+    d.querySelector("#camAlbum").addEventListener("change", function (e) {
+      var f = e.target.files;
+      if (f && f.length) addFiles(f, "album");
+      try { e.target.value = ""; } catch (err) {}
+    });
+    return d;
   }
 
-  /* 連續拍攝：拍完一張後自動再開相機 */
-  function reopen() {
-    if (!S.cont) return;
-    setTimeout(function () {
-      if (!S.cont) return;
-      var el = fileInput();
-      if (!el) return;
-      try { el.value = ""; el.click(); } catch (e) {}
-    }, 420);
+  function setMsg(t) {
+    var m = fsEl && fsEl.querySelector("#camFsMsg");
+    if (m) m.textContent = t || "";
+    if (m) m.style.display = t ? "block" : "none";
   }
 
-  function addFiles(files) {
+  function syncOverlay() {
+    if (!fsEl) return;
+    var sh = curSheet();
+    var f = fsEl.querySelector("#camFsFolder");
+    var dy = fsEl.querySelector("#camFsDay");
+    var dt = fsEl.querySelector("#camFsDate");
+    var cnt = fsEl.querySelector("#camFsCount");
+    var limg = fsEl.querySelector("#camFsLastImg");
+    if (f) f.textContent = "📁 " + folderNo(sh);
+    if (dy) dy.textContent = dotDate(S.date) + " · 營建相片/" + folderNo(sh) + "/" + S.date + "/";
+    if (cnt) cnt.textContent = String(S.staging.length);
+    if (dt) {
+      dt.textContent = S.stamp ? ("📅 " + dotDate(S.date) + "（已壓日期 · 點此取消）") : ("📅 不壓日期（點此開啟）");
+    }
+    if (limg) {
+      var last = S.staging[S.staging.length - 1];
+      if (last) {
+        limg.src = last.dataUrl;
+        limg.style.display = "block";
+      } else {
+        limg.style.display = "none";
+      }
+    }
+    var fl = fsEl.querySelector("#camFsFlip");
+    if (fl) fl.textContent = S.cam.facing === "environment" ? "⇄" : "⇄";
+  }
+
+  function showOverlay() {
+    var d = buildOverlay();
+    d.classList.add("on");
+    document.documentElement.classList.add("cam-lock");
+    syncOverlay();
+    tryFullscreen(d);
+  }
+  function tryFullscreen(el) {
+    var req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+    if (req) {
+      try {
+        var p = req.call(el);
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+    }
+  }
+
+  function stopStream() {
+    if (S.cam.stream) {
+      try {
+        S.cam.stream.getTracks().forEach(function (t) { t.stop(); });
+      } catch (e) {}
+      S.cam.stream = null;
+    }
+    var v = document.getElementById("camVideo");
+    if (v) { try { v.srcObject = null; } catch (e) {} }
+  }
+
+  function startStream() {
+    stopStream();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setMsg("此瀏覽器不支援網頁鏡頭；仍可用左側「相簿上傳」加入照片。");
+      return;
+    }
+    setMsg("鏡頭啟動中…");
+    var cons = {
+      audio: false,
+      video: {
+        facingMode: { ideal: S.cam.facing },
+        width: { ideal: 4032 },
+        height: { ideal: 3024 }
+      }
+    };
+    navigator.mediaDevices.getUserMedia(cons).then(function (st) {
+      S.cam.stream = st;
+      S.cam.err = "";
+      var v = document.getElementById("camVideo");
+      if (!v) return;
+      v.srcObject = st;
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+      v.onloadedmetadata = function () { applyPreview(); syncOverlay(); };
+      applyPreview();
+      var t = st.getVideoTracks()[0];
+      var g = (t && t.getSettings) ? t.getSettings() : {};
+      S.cam.w = g.width || 0;
+      S.cam.h = g.height || 0;
+      setMsg("");
+      syncOverlay();
+    }).catch(function (e) {
+      var m = (e && e.name === "NotAllowedError")
+        ? "未取得鏡頭權限，可用左側「相簿上傳」加入照片。"
+        : ("鏡頭無法開啟：" + ((e && e.message) || e));
+      S.cam.err = m;
+      setMsg(m);
+      toast(m, "bad");
+    });
+  }
+
+  function openCam() {
+    var d = buildOverlay();
+    /* 先嘗試在點擊事件中請求全螢幕，避免瀏覽器要求使用者手勢 */
+    tryFullscreen(d);
+    showOverlay();
+    S.cam.on = true;
+    startStream();
+  }
+
+  function closeCam() {
+    stopStream();
+    S.cam.on = false;
+    if (fsEl) fsEl.classList.remove("on");
+    document.documentElement.classList.remove("cam-lock");
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { document.exitFullscreen(); } catch (e) {}
+    }
+    setMsg("");
+    A().render();
+  }
+
+  function flash() {
+    if (!fsEl) return;
+    var f = fsEl.querySelector("#camFsFlash");
+    if (!f) return;
+    f.classList.remove("go");
+    void f.offsetWidth;
+    f.classList.add("go");
+  }
+
+  /* 依螢幕方向與影格方向決定要不要先轉正：
+     讓觀景窗與輸出照片兩者一致（都以 CSS transform 預覽同一個角度）。 */
+  function bakeAngle(vw, vh) {
+    var screenLand = window.innerWidth > window.innerHeight;
+    var frameLand = vw > vh;
+    if (screenLand === frameLand) return 0;
+    return (screenLand && !frameLand) ? 270 : 90;
+  }
+
+  /* 觀景窗預覽：若影格方向與螢幕不一致，就把 video 轉正（與輸出同步） */
+  function applyPreview() {
+    var v = document.getElementById("camVideo");
+    if (!v) return;
+    var vw = v.videoWidth, vh = v.videoHeight;
+    if (!vw || !vh) return;
+    var bake = bakeAngle(vw, vh);
+    S.cam.bake = bake;
+    var W = window.innerWidth, H = window.innerHeight;
+    if (!bake) {
+      v.style.width = ""; v.style.height = "";
+      v.style.left = ""; v.style.top = "";
+      v.style.transform = "";
+    } else {
+      v.style.width = H + "px";
+      v.style.height = W + "px";
+      v.style.left = ((W - H) / 2) + "px";
+      v.style.top = ((H - W) / 2) + "px";
+      v.style.transform = "rotate(" + bake + "deg)";
+    }
+  }
+
+  function shoot() {
+    var v = document.getElementById("camVideo");
+    if (!v || !v.videoWidth) { setMsg("鏡頭尚未就緒，請稍候…"); return; }
+    var vw = v.videoWidth, vh = v.videoHeight;
+    var bake = bakeAngle(vw, vh);
+    var out = drawRotated(v, bake, vw, vh);
+    var dataUrl = out.canvas.toDataURL("image/jpeg", 0.92);
+    S.staging.push({
+      id: uid(), dataUrl: dataUrl, w: out.w, h: out.h,
+      rot: 0, stamp: !!S.stamp, ts: Date.now(),
+      bake: bake, from: "cam", origBytes: null
+    });
+    flash();
+    syncOverlay();
+    toast("已加入暫存區（" + S.staging.length + " 張）");
+  }
+
+  function flip() {
+    S.cam.facing = S.cam.facing === "environment" ? "user" : "environment";
+    toast(S.cam.facing === "user" ? "切換到前鏡頭" : "切換到後鏡頭");
+    startStream();
+  }
+
+  /* 相簿／拍照檔案加入暫存區 */
+  function addFiles(files, from) {
     var arr = [].slice.call(files || []);
     if (!arr.length) return Promise.resolve();
     var jobs = arr.map(function (f) {
@@ -303,6 +538,7 @@
             w: im.naturalWidth || im.width,
             h: im.naturalHeight || im.height,
             rot: 0, stamp: !!S.stamp, ts: Date.now(),
+            bake: 0, from: from || "album",
             origBytes: dataUrlToBytes(u),
             origType: f.type || "image/jpeg",
             srcName: f.name || ""
@@ -312,10 +548,9 @@
     });
     return Promise.all(jobs).then(function (items) {
       S.staging = S.staging.concat(items);
-      S.lastCount = items.length;
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
       A().render();
       toast("已加入暫存區（" + S.staging.length + " 張）");
-      reopen();
     }).catch(function (e) {
       toast("讀取相片失敗：" + (e.message || e), "bad");
     });
@@ -360,7 +595,7 @@
     });
   }
 
-  /* ---------- 渲染 ---------- */
+  /* ---------- 頁面渲染 ---------- */
   function render() {
     var d = db();
     var sh = curSheet();
@@ -380,7 +615,7 @@
 
     h += '<section class="card"><div class="card-h"><div class="card-h-main">';
     h += '<div class="subcard-t" style="font-size:17px">📷 時間相機</div>';
-    h += '<div class="hint">使用手機原生相機拍照，可連續拍多張；一個紀錄表一個資料夾，資料夾內以日期分類，資料夾名稱與標籤為紀錄表編號。可選壓不壓日期，暫存區可轉向與壓日期。</div>';
+    h += '<div class="hint">App 內建相機（全螢幕取景、快門、切換前後鏡頭）；快門旁一格可「相簿上傳」多張。一個紀錄表一個資料夾，資料夾內以日期分類，資料夾名稱與標籤為紀錄表編號。可選壓不壓日期，暫存區可轉向與壓日期。</div>';
     h += '</div><div class="badge">' + list.length + ' 張</div></div><div class="card-b">';
 
     /* ① 歸檔資料夾 */
@@ -415,22 +650,21 @@
     });
     h += '</div></div>';
 
-    /* ③ 拍照（原生相機） */
-    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 拍照（手機原生相機）</div><div class="spacer"></div>' +
-      '<span class="muted-sm">' + (S.cont ? "連續拍攝中" : "單張拍攝") + '</span></div>';
-    h += '<input id="camFile" type="file" accept="image/*" capture="environment" multiple hidden>';
+    /* ③ 拍照（App 內建相機） */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 拍照（App 內建相機）</div><div class="spacer"></div>' +
+      '<span class="muted-sm">' + (S.cam.on ? "鏡頭使用中" : "全螢幕取景") + '</span></div>';
     h += '<div class="cam-native">';
-    h += '<button type="button" class="cam-big" data-cam="shot"><span class="cam-big-ico">📷</span>' +
-      '<span class="cam-big-t">開啟手機相機</span>' +
-      '<span class="cam-big-s">' + esc(folderNo(sh)) + ' · ' + esc(dotDate(S.date)) + '</span></button>';
+    h += '<button type="button" class="cam-big" data-cam="opencam"><span class="cam-big-ico">📷</span>' +
+      '<span class="cam-big-t">開啟相機</span>' +
+      '<span class="cam-big-s">' + esc(folderNo(sh)) + ' · ' + esc(dotDate(S.date)) + ' · 全螢幕</span></button>';
     h += '<div class="cam-native-opt">';
-    h += '<label class="chk"><input type="checkbox" data-cam="cont"' + (S.cont ? " checked" : "") + '> 連續拍攝（拍完自動再開相機）</label>';
     h += '<label class="chk"><input type="checkbox" data-cam="stamp"' + (S.stamp ? " checked" : "") + '> 壓日期</label>';
+    h += '<button type="button" class="btn sm" data-cam="album">🖼 相簿上傳（可多張）</button>';
     h += '</div>';
     h += '<div class="muted-sm" style="margin-top:9px;line-height:1.7">' +
-      '按「開啟手機相機」會叫出手機的系統相機；拍完一張按確認即進暫存區，' +
-      (S.cont ? '並自動再開相機讓你接著拍下一張，按「完成拍攝」或返回即停止。' : '可再按一次繼續拍。') +
-      '<br>未轉向、未壓日期時，直接保留原生相片原始檔（EXIF 完整）；轉向或壓日期時才重新編碼。</div>';
+      '相機會以全螢幕開啟：左上角 ✕ 關閉、右上角 ⇄ 切換前後鏡頭、下方快門拍照、旁邊一格可從相簿一次選多張。' +
+      '<br>輸出為 JPEG、鏡頭原生解析度，並寫入 EXIF 拍攝時間；壓日期時日期會依照片方向水平書寫（橫拍不會倒著或側著）。' +
+      '<br>未轉向、未壓日期的相簿相片，會直接保留原始檔（EXIF 完整）。</div>';
     h += '</div>';
     h += '</div>';
 
@@ -438,7 +672,7 @@
     h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">④ 暫存區</div><div class="spacer"></div>' +
       '<div class="badge sm">' + S.staging.length + ' 張</div></div>';
     if (!S.staging.length) {
-      h += '<div class="tbl-empty boxed">暫存區是空的。拍照後會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
+      h += '<div class="tbl-empty boxed">暫存區是空的。拍照或相簿上傳後會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
     } else {
       h += '<div class="cam-grid">';
       S.staging.forEach(function (it, i) {
@@ -447,6 +681,7 @@
         h += '<div class="cam-thumb"><img src="' + it.dataUrl + '" alt="" style="transform:rotate(' + rot + 'deg)">' +
           '<span class="cam-idx">' + (i + 1) + '</span>' +
           (it.stamp ? '<span class="cam-stamp">' + esc(dotDate(S.date)) + '</span>' : '') + '</div>';
+        h += '<div class="cam-name">' + it.w + '×' + it.h + (it.from === "album" ? " · 相簿" : " · 相機") + '</div>';
         h += '<div class="cam-item-ctrl">';
         h += '<button type="button" class="btn sm" data-cam="rot" data-id="' + esc(it.id) + '">↻ 轉向</button>';
         h += '<button type="button" class="btn sm' + (it.stamp ? " primary" : "") + '" data-cam="tstamp" data-id="' + esc(it.id) + '">' +
@@ -489,9 +724,7 @@
     return h;
   }
 
-  function afterRender() {
-    /* 原生相機模式：不需要把串流接回 video */
-  }
+  function afterRender() { }
 
   /* ---------- 事件 ---------- */
   function onClick(e) {
@@ -502,14 +735,27 @@
 
     if (act === "folder") {
       S.sheetId = id; S.date = todayISO(); S.staging = [];
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
       A().render(); return;
     }
     if (act === "pickdate") {
       S.date = t.getAttribute("data-date") || todayISO();
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
       A().render(); return;
     }
-    if (act === "today") { S.date = todayISO(); A().render(); return; }
-    if (act === "shot") { openNative(); return; }
+    if (act === "today") {
+      S.date = todayISO();
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
+      A().render(); return;
+    }
+    if (act === "opencam") { openCam(); return; }
+    if (act === "album") {
+      var d = buildOverlay();
+      var i = d.querySelector("#camAlbum");
+      try { i.value = ""; } catch (er) {}
+      i.click();
+      return;
+    }
     if (act === "rot") {
       var it = S.staging.filter(function (x) { return x.id === id; })[0];
       if (it) { it.rot = ((it.rot || 0) + 90) % 360; A().render(); }
@@ -555,19 +801,19 @@
     var t = e.target;
     if (!t.getAttribute) return;
     var act = t.getAttribute("data-cam");
-    if (act === "date") { S.date = t.value || todayISO(); A().render(); return; }
-    if (act === "stamp") { S.stamp = !!t.checked; A().render(); return; }
-    if (act === "cont") { S.cont = !!t.checked; A().render(); return; }
+    if (act === "date") {
+      S.date = t.value || todayISO();
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
+      A().render(); return;
+    }
+    if (act === "stamp") {
+      S.stamp = !!t.checked;
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
+      A().render(); return;
+    }
   }
 
-  /* 檔案選擇（原生相機） */
-  function onFileChange(e) {
-    var t = e.target;
-    if (!t || t.id !== "camFile") return;
-    var files = t.files;
-    if (!files || !files.length) return;
-    addFiles(files);
-  }
+  function onFileChange() { /* 檔案輸入由覆蓋層自行綁定 */ }
 
   /* ---------- 對外 ---------- */
   window.CAM = {
@@ -576,17 +822,21 @@
     onClick: onClick,
     onChange: onChange,
     onFileChange: onFileChange,
-    stop: function () { /* 原生相機無需關閉串流 */ },
+    openCam: openCam,
+    closeCam: closeCam,
+    shoot: shoot,
+    addFiles: addFiles,
+    state: function () { return S; },
+    stop: function () { closeCam(); },
     /* 進入相機頁：預設資料夾 = 該紀錄表的表頭 */
     enter: function (sheetId) {
       var d = db();
       S.sheetId = sheetId || d.activeId || (d.sheets[0] && d.sheets[0].id) || null;
       S.date = todayISO();
       S.staging = [];
-      S.err = "";
       return openDB().then(function () { return dbAll(); })
         .then(function (rows) { S.photos = rows || []; })
-        .catch(function (e) { S.photos = []; S.err = "照片資料庫無法開啟：" + (e.message || e); });
+        .catch(function (e) { S.photos = []; });
     },
     load: function () {
       return openDB().then(function () { return dbAll(); })
@@ -594,4 +844,14 @@
         .catch(function () { S.photos = []; });
     }
   };
+
+  /* 螢幕轉向時同步觀景窗上的日期位置 */
+  window.addEventListener("orientationchange", function () {
+    setTimeout(function () {
+      if (fsEl && fsEl.classList.contains("on")) { applyPreview(); syncOverlay(); }
+    }, 250);
+  });
+  window.addEventListener("resize", function () {
+    if (fsEl && fsEl.classList.contains("on")) { applyPreview(); syncOverlay(); }
+  });
 })();

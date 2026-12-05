@@ -309,7 +309,7 @@
     /* 時間相機入口（主頁最前面） */
     h += '<div class="cam-entry">';
     h += '<div class="cam-entry-txt"><div class="cam-entry-t">📷 時間相機</div>' +
-      '<div class="cam-entry-s">用手機原生相機拍照，可連續拍多張；歸檔到「' + esc(sh.project.item || sh.title || "本紀錄表") + '」資料夾，依日期分類、可壓日期。</div></div>';
+      '<div class="cam-entry-s">用 App 內建相機全螢幕拍照（快門、切換前後鏡頭），也可從相簿一次選多張；歸檔到「' + esc(sh.project.item || sh.title || "本紀錄表") + '」資料夾，依日期分類、可壓日期。</div></div>';
     h += '<button type="button" class="btn primary" data-act="goto-cam">📷 開啟時間相機</button>';
     h += '</div>';
 

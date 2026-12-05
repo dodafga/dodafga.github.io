@@ -1390,14 +1390,34 @@
     });
     h += '</div></div>';
 
-    /* ② 暫存區（單張預覽） */
+    /* ③ 拍照 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">④ 拍照（App 內建相機）</div><div class="spacer"></div>' +
+      '<span class="muted-sm">' + (S.cam.on ? "鏡頭使用中" : "全螢幕 4:3 取景") + '</span></div>';
+    h += '<div class="cam-native">';
+    h += '<button type="button" class="cam-big" data-cam="opencam"><span class="cam-big-ico">📷</span>' +
+      '<span class="cam-big-t">開啟相機</span>' +
+      '<span class="cam-big-s">' + esc(folderNo(sh)) + ' · ' + esc(dotDate(S.date)) + ' · 4:3 · 1～5 倍變焦</span></button>';
+    h += '<div class="cam-native-opt">';
+    h += '<label class="chk"><input type="checkbox" data-cam="stamp"' + (S.stamp ? " checked" : "") + '> 壓日期</label>';
+    h += '</div>';
+    h += '<div class="muted-sm" style="margin-top:9px;line-height:1.7">' +
+      '相機以全螢幕開啟：左上角 ✕ 關閉、右上角 📅 切換壓日期／⊞ 九宮格、下方快門拍照、' +
+      '快門上方可拖曳滑桿或點 1×／2×／3×／5× 變焦（變焦會實際作用在拍出的照片上）、' +
+      '點畫面上任何位置即以該點自動對焦（有對焦框動畫）。' +
+      '<br>拍完後左下角會出現剛拍照片的縮圖與張數，點下去可看大圖確認（可放大、左右切換、保留／刪除重拍）；' +
+      '長按左下角可開暫存區清單，可轉向、壓日期，確認後直接歸檔。' +
+      '<br>輸出為 JPEG、4:3 裁切、含 EXIF 拍攝時間；壓日期時日期會在右下角水平書寫（橫拍不會倒著或側著）。</div>';
+    h += '</div>';
+    h += '</div>';
+
+    /* ④ 暫存區（單張預覽） */
     var stgN = S.staging.length;
     var stgI = stgClamp();
     var stgIt = stgN ? S.staging[stgI] : null;
     h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 暫存區</div><div class="spacer"></div>' +
       '<div class="badge sm">' + stgN + ' 張</div></div>';
     if (!stgN) {
-      h += '<div class="tbl-empty boxed">暫存區是空的。按下方「開啟相機」拍照，拍完會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
+      h += '<div class="tbl-empty boxed">暫存區是空的。按上方「開啟相機」拍照，拍完會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
     } else {
       var srot = ((stgIt.rot || 0) % 360 + 360) % 360;
       h += '<div class="stg-single">';
@@ -1424,26 +1444,6 @@
         '<button type="button" class="btn primary" data-cam="commit"' + (S.busy ? ' disabled' : '') + '>☁ 歸檔（' + stgN + ' 張）</button>' +
         '</div>';
     }
-    h += '</div>';
-
-    /* ③ 拍照 */
-    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">④ 拍照（App 內建相機）</div><div class="spacer"></div>' +
-      '<span class="muted-sm">' + (S.cam.on ? "鏡頭使用中" : "全螢幕 4:3 取景") + '</span></div>';
-    h += '<div class="cam-native">';
-    h += '<button type="button" class="cam-big" data-cam="opencam"><span class="cam-big-ico">📷</span>' +
-      '<span class="cam-big-t">開啟相機</span>' +
-      '<span class="cam-big-s">' + esc(folderNo(sh)) + ' · ' + esc(dotDate(S.date)) + ' · 4:3 · 1～5 倍變焦</span></button>';
-    h += '<div class="cam-native-opt">';
-    h += '<label class="chk"><input type="checkbox" data-cam="stamp"' + (S.stamp ? " checked" : "") + '> 壓日期</label>';
-    h += '</div>';
-    h += '<div class="muted-sm" style="margin-top:9px;line-height:1.7">' +
-      '相機以全螢幕開啟：左上角 ✕ 關閉、右上角 📅 切換壓日期／⊞ 九宮格、下方快門拍照、' +
-      '快門上方可拖曳滑桿或點 1×／2×／3×／5× 變焦（變焦會實際作用在拍出的照片上）、' +
-      '點畫面上任何位置即以該點自動對焦（有對焦框動畫）。' +
-      '<br>拍完後左下角會出現剛拍照片的縮圖與張數，點下去可看大圖確認（可放大、左右切換、保留／刪除重拍）；' +
-      '長按左下角可開暫存區清單，可轉向、壓日期，確認後直接歸檔。' +
-      '<br>輸出為 JPEG、4:3 裁切、含 EXIF 拍攝時間；壓日期時日期會在右下角水平書寫（橫拍不會倒著或側著）。</div>';
-    h += '</div>';
     h += '</div>';
 
     /* ④ 已歸檔 */

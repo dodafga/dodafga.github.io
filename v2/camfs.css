@@ -356,3 +356,99 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
   .camfs-rvbar{padding:2px 16px 0}
   .camfs-rvbtn img{width:28px;height:28px}
 }
+
+/* ---------- 點按對焦框 ---------- */
+.camfs-fbox{
+  position:absolute;left:50%;top:50%;width:74px;height:74px;margin:-37px 0 0 -37px;
+  border:2px solid #FFD60A;border-radius:6px;opacity:0;pointer-events:none;z-index:3;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35);
+}
+.camfs-fbox.go{animation:camFocus .75s ease-out}
+@keyframes camFocus{
+  0%{opacity:0;transform:scale(1.5)}
+  18%{opacity:1;transform:scale(1)}
+  70%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(.92)}
+}
+
+/* ---------- 左下角確認格 ---------- */
+.camfs-stgcell.has{border-color:#FFD60A}
+.camfs-stgcell.has .cico{display:none}
+
+/* ---------- 相機內暫存區面板 ---------- */
+.camfs-sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:6;
+  max-height:72%;display:none;flex-direction:column;
+  background:rgba(18,18,18,.97);border-top:1px solid rgba(255,255,255,.14);
+  border-radius:16px 16px 0 0;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.camfs-sheet.on{display:flex}
+.camfs-sheet-h{
+  flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px 8px;
+}
+.camfs-sheet-h b{font-size:14px;font-weight:800;color:#fff}
+.camfs-sheet-h b i{
+  font-style:normal;display:inline-block;min-width:20px;padding:0 5px;height:20px;
+  border-radius:10px;background:#FFD60A;color:#000;font-size:11px;font-weight:900;
+  line-height:20px;text-align:center;margin-left:4px;
+}
+.camfs-sheet-x{
+  appearance:none;cursor:pointer;font-family:inherit;flex:none;
+  width:32px;height:32px;border-radius:50%;border:0;
+  background:rgba(255,255,255,.12);color:#fff;font-size:14px;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+}
+.camfs-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 14px 8px;-webkit-overflow-scrolling:touch}
+.camfs-sheet-empty{padding:22px 8px;text-align:center;font-size:12.5px;line-height:1.7;color:rgba(255,255,255,.55)}
+.camfs-sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.camfs-sitem{display:flex;flex-direction:column;gap:4px}
+.camfs-sth{
+  appearance:none;cursor:pointer;font-family:inherit;padding:0;border:0;
+  position:relative;width:100%;aspect-ratio:1/1;border-radius:9px;overflow:hidden;
+  background:#111;display:block;
+}
+.camfs-sth img{width:100%;height:100%;object-fit:cover;display:block}
+.camfs-sidx{
+  position:absolute;left:4px;top:4px;min-width:17px;height:17px;padding:0 4px;
+  border-radius:9px;background:rgba(0,0,0,.62);color:#fff;font-size:9.5px;font-weight:800;
+  line-height:17px;text-align:center;
+}
+.camfs-sstamp{
+  position:absolute;right:4px;bottom:4px;font-size:9px;font-weight:800;color:#FF7505;
+  font-family:'DS-Digital','Courier New',ui-monospace,monospace;
+  text-shadow:0 0 2px rgba(0,0,0,.6);
+}
+.camfs-smeta{font-size:9.5px;color:rgba(255,255,255,.5);text-align:center;font-variant-numeric:tabular-nums}
+.camfs-sctrl{display:flex;gap:4px}
+.camfs-sctrl button{
+  appearance:none;cursor:pointer;font-family:inherit;flex:1 1 0;
+  height:26px;border-radius:7px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.08);color:#fff;font-size:12px;line-height:1;padding:0;
+}
+.camfs-sctrl button.on{background:#FFD60A;color:#000;border-color:#FFD60A}
+.camfs-sctrl button.del{color:#FF6B60;border-color:rgba(255,69,58,.45)}
+.camfs-sheet-f{
+  flex:none;display:flex;gap:10px;padding:8px 14px 12px;
+  border-top:1px solid rgba(255,255,255,.1);
+}
+.camfs-sbtn{
+  appearance:none;cursor:pointer;font-family:inherit;flex:1 1 0;
+  height:44px;border-radius:22px;border:0;font-size:14px;font-weight:900;
+}
+.camfs-sbtn.ghost{background:rgba(255,255,255,.12);color:#fff;flex:0 0 96px}
+.camfs-sbtn.go{background:#FFD60A;color:#000}
+.camfs-sbtn:active{transform:scale(.97)}
+
+/* 變焦列：滑桿在左、1×2×3×5× 快速鍵在右（同一列） */
+.camfs-zoom{gap:7px}
+.camfs-zoom input[type=range]{flex:1 1 auto;min-width:60px}
+.camfs-zval{min-width:34px;font-size:11px}
+.camfs-zq{gap:3px;flex:none}
+.camfs-zq button{min-width:28px;height:24px;padding:0 5px;font-size:10.5px;border-radius:12px}
+@media(max-width:400px){
+  .camfs-zq button{min-width:25px;padding:0 4px;font-size:10px}
+  .camfs-zval{min-width:30px;font-size:10px}
+  .camfs-zoom{gap:5px;padding-left:12px;padding-right:12px}
+}

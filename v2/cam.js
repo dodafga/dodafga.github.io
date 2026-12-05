@@ -314,37 +314,25 @@
         '<div class="camfs-frame" id="camFsFrame">' +
           '<video id="camVideo" playsinline autoplay muted></video>' +
           '<div class="camfs-grid" id="camFsGridEl"></div>' +
+          '<div class="camfs-fbox" id="camFsFbox"></div>' +
           '<div class="camfs-flash" id="camFsFlash"></div>' +
           '<div class="camfs-badge" id="camFsBadge"></div>' +
         '</div>' +
       '</div>' +
       '<div class="camfs-zoom">' +
+        '<input type="range" id="camFsZoom" min="1" max="5" step="0.1" value="1" aria-label="變焦">' +
+        '<span class="camfs-zval" id="camFsZoomVal">1.0×</span>' +
         '<div class="camfs-zq" id="camFsZq">' +
           '<button type="button" data-z="1">1×</button>' +
           '<button type="button" data-z="2">2×</button>' +
           '<button type="button" data-z="3">3×</button>' +
           '<button type="button" data-z="5">5×</button>' +
         '</div>' +
-        '<input type="range" id="camFsZoom" min="1" max="5" step="0.1" value="1" aria-label="變焦">' +
-        '<span class="camfs-zval" id="camFsZoomVal">1.0×</span>' +
-      '</div>' +
-      '<div class="camfs-focus">' +
-        '<span class="camfs-flab">焦距</span>' +
-        '<input type="range" id="camFsFocus" min="0" max="100" step="1" value="50" aria-label="焦距（對焦）">' +
-        '<span class="camfs-fval" id="camFsFocusVal">自動</span>' +
-        '<button type="button" class="camfs-fauto on" id="camFsFocusAuto" aria-label="自動對焦">AF</button>' +
-      '</div>' +
-      '<div class="camfs-rvbar" id="camFsRvBar">' +
-        '<button type="button" class="camfs-rvbtn" id="camFsRvOpen">' +
-          '<img id="camFsRvThumb" alt="">' +
-          '<span id="camFsRvTxt">確認剛拍的照片</span>' +
-          '<i id="camFsRvNum">0</i>' +
-        '</button>' +
       '</div>' +
       '<div class="camfs-bot">' +
         '<div class="camfs-mode"><span class="on">拍照</span><span class="off">錄影</span></div>' +
         '<div class="camfs-row">' +
-          '<button type="button" class="camfs-cell" id="camFsAlbum" aria-label="相簿上傳">' +
+          '<button type="button" class="camfs-cell camfs-stgcell" id="camFsStageCell" aria-label="確認剛拍的照片">' +
             '<img id="camFsLastImg" alt=""><span class="cico" id="camFsAlbumIco">🖼</span><i id="camFsCount">0</i>' +
           '</button>' +
           '<button type="button" class="camfs-shoot" id="camFsShoot" aria-label="拍照"><span></span></button>' +
@@ -353,8 +341,16 @@
           '</button>' +
         '</div>' +
       '</div>' +
-      '<div class="camfs-msg" id="camFsMsg"></div>' +
-      '<input id="camAlbum" type="file" accept="image/*" multiple hidden>';
+      '<div class="camfs-sheet" id="camFsSheet">' +
+        '<div class="camfs-sheet-h"><b>暫存區 <i id="camFsSheetN">0</i> 張</b>' +
+          '<button type="button" class="camfs-sheet-x" id="camFsSheetClose" aria-label="關閉">✕</button></div>' +
+        '<div class="camfs-sheet-b" id="camFsSheetBody"></div>' +
+        '<div class="camfs-sheet-f">' +
+          '<button type="button" class="camfs-sbtn ghost" id="camFsSheetClear">清空</button>' +
+          '<button type="button" class="camfs-sbtn go" id="camFsSheetCommit">☁ 歸檔</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="camfs-msg" id="camFsMsg"></div>';
     document.body.appendChild(d);
     fsEl = d;
 
@@ -370,20 +366,62 @@
       S.grid = !S.grid;
       syncOverlay();
     });
-    d.querySelector("#camFsAlbum").addEventListener("click", function () {
-      var i = d.querySelector("#camAlbum");
-      try { i.value = ""; } catch (e) {}
-      i.click();
-    });
-    /* 相機內確認：點「剛拍的照片」直接開大圖 */
-    d.querySelector("#camFsRvOpen").addEventListener("click", function () {
-      if (!S.staging.length) { toast("暫存區還沒有照片", "bad"); return; }
+    /* 左下角：點縮圖 → 開大圖確認（暫存區） */
+    d.querySelector("#camFsStageCell").addEventListener("click", function () {
+      if (!S.staging.length) { toast("還沒有照片，先按快門拍照"); return; }
       openReview(S.staging.length - 1);
     });
-    d.querySelector("#camAlbum").addEventListener("change", function (e) {
-      var f = e.target.files;
-      if (f && f.length) addFiles(f, "album");
-      try { e.target.value = ""; } catch (err) {}
+    /* 長按左下角 → 開暫存區清單（可歸檔） */
+    var lpTimer = null, lpFired = false;
+    var stgCell = d.querySelector("#camFsStageCell");
+    stgCell.addEventListener("touchstart", function () {
+      lpFired = false;
+      lpTimer = setTimeout(function () { lpFired = true; openSheet(); }, 550);
+    }, { passive: true });
+    stgCell.addEventListener("touchend", function () {
+      if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    }, { passive: true });
+    stgCell.addEventListener("touchmove", function () {
+      if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    }, { passive: true });
+    stgCell.addEventListener("contextmenu", function (e) { e.preventDefault(); openSheet(); });
+
+    /* 暫存區面板 */
+    d.querySelector("#camFsSheetClose").addEventListener("click", closeSheet);
+    d.querySelector("#camFsSheetClear").addEventListener("click", function () {
+      if (!S.staging.length) return;
+      if (!confirm("確定清空暫存區的 " + S.staging.length + " 張照片？")) return;
+      S.staging = [];
+      syncOverlay();
+      closeSheet();
+      toast("已清空暫存區");
+    });
+    d.querySelector("#camFsSheetCommit").addEventListener("click", function () {
+      if (!S.staging.length) { toast("暫存區沒有照片", "bad"); return; }
+      closeSheet();
+      commit();
+    });
+    d.querySelector("#camFsSheetBody").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-sact]") : null;
+      if (!b) return;
+      var act = b.getAttribute("data-sact");
+      var id = b.getAttribute("data-sid");
+      var it = S.staging.filter(function (x) { return x.id === id; })[0];
+      if (act === "open") {
+        var si = -1;
+        for (var k = 0; k < S.staging.length; k++) { if (S.staging[k].id === id) { si = k; break; } }
+        if (si >= 0) openReview(si);
+        return;
+      }
+      if (!it) return;
+      if (act === "rot") { it.rot = ((it.rot || 0) + 90) % 360; }
+      else if (act === "stamp") { it.stamp = !it.stamp; }
+      else if (act === "del") {
+        S.staging = S.staging.filter(function (x) { return x.id !== id; });
+        toast("已移除 1 張");
+      }
+      syncOverlay();
+      renderSheet();
     });
 
     /* 變焦：快速鍵 */
@@ -401,66 +439,69 @@
       setZoom(seq[(i + 1) % seq.length]);
     });
 
-    /* 焦距：滑桿手動對焦 */
-    var fsl = d.querySelector("#camFsFocus");
-    fsl.addEventListener("input", function () {
-      S.focusAuto = false;
-      S.focus = parseFloat(fsl.value);
-      applyFocus();
-      syncFocusUI();
-    });
-    /* 焦距：AF 自動對焦 */
-    d.querySelector("#camFsFocusAuto").addEventListener("click", function () {
-      S.focusAuto = true;
-      applyFocus();
-      syncFocusUI();
-      toast("已切回自動對焦");
+    /* 對焦：點按畫面任意位置 → 以該點為中心自動對焦 */
+    var frame = d.querySelector("#camFsFrame");
+    frame.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("button")) return;
+      var r = frame.getBoundingClientRect();
+      tapFocus(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
     });
     return d;
   }
 
-  /* 焦距：優先使用鏡頭原生 focusDistance；不支援時以 CSS 模糊模擬（僅預覽） */
-  function applyFocus() {
-    var v = document.getElementById("camVideo");
-    var t = S.cam.stream && S.cam.stream.getVideoTracks ? S.cam.stream.getVideoTracks()[0] : null;
-    var native = false;
-    if (t && t.getCapabilities) {
-      try {
-        var cap = t.getCapabilities();
-        if (cap && cap.focusDistance && typeof cap.focusDistance.max === "number") {
-          var lo = typeof cap.focusDistance.min === "number" ? cap.focusDistance.min : 0;
-          var hi = cap.focusDistance.max;
-          if (hi > lo) {
-            native = true;
-            if (S.focusAuto) {
-              try { t.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
-            } else {
-              var d0 = lo + (hi - lo) * (S.focus / 100);
-              try {
-                t.applyConstraints({ advanced: [{ focusMode: "manual", focusDistance: d0 }] });
-              } catch (e) { native = false; }
-            }
-          }
-        }
-      } catch (e) { native = false; }
+  /* 點按對焦：顯示對焦框動畫，並對鏡頭下對焦指令 */
+  function tapFocus(x, y, fw, fh) {
+    if (!fsEl) return;
+    var box = fsEl.querySelector("#camFsFbox");
+    if (box) {
+      box.style.left = x + "px";
+      box.style.top = y + "px";
+      box.classList.remove("go");
+      void box.offsetWidth;
+      box.classList.add("go");
     }
-    S.cam.nativeFocus = native;
-    if (v) {
-      /* 不支援原生對焦時，用輕微模糊示意（僅影響預覽，不影響輸出） */
-      var blur = (!native && !S.focusAuto) ? Math.abs(S.focus - 50) / 50 * 2.2 : 0;
-      v.style.filter = blur > 0.05 ? "blur(" + blur.toFixed(2) + "px)" : "";
+    var t = S.cam.stream && S.cam.stream.getVideoTracks ? S.cam.stream.getVideoTracks()[0] : null;
+    if (!t) return;
+    var nx = fw ? Math.max(0, Math.min(1, x / fw)) : 0.5;
+    var ny = fh ? Math.max(0, Math.min(1, y / fh)) : 0.5;
+    S.cam.focusPoint = { x: nx, y: ny };
+    var caps = null;
+    try { caps = t.getCapabilities ? t.getCapabilities() : null; } catch (e) { caps = null; }
+    var modes = (caps && caps.focusMode) || [];
+    var adv = [];
+    if (modes.indexOf("single-shot") >= 0) adv.push({ focusMode: "single-shot" });
+    else if (modes.indexOf("manual") >= 0) adv.push({ focusMode: "manual" });
+    if (caps && caps.pointsOfInterest) adv.push({ pointsOfInterest: [{ x: nx, y: ny }] });
+    if (adv.length) {
+      try {
+        var p = t.applyConstraints({ advanced: adv });
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+    }
+    /* 不支援原生對焦時，用短暫的預覽銳化示意（不影響輸出） */
+    var v = document.getElementById("camVideo");
+    if (v && !(modes.length)) {
+      v.style.filter = "contrast(1.06)";
+      setTimeout(function () { if (v) v.style.filter = ""; }, 420);
     }
   }
 
-  function syncFocusUI() {
-    if (!fsEl) return;
-    var sl = fsEl.querySelector("#camFsFocus");
-    var val = fsEl.querySelector("#camFsFocusVal");
-    var btn = fsEl.querySelector("#camFsFocusAuto");
-    if (sl) sl.value = String(S.focus);
-    if (val) val.textContent = S.focusAuto ? "自動" : ("手動 " + Math.round(S.focus) + "%");
-    if (btn) btn.classList.toggle("on", !!S.focusAuto);
+  /* 焦距：優先使用鏡頭原生 focusDistance；不支援時以 CSS 模糊模擬（僅預覽） */
+  /* 對焦：改為點按畫面自動對焦（tapFocus）；鏡頭啟動時先要求連續自動對焦 */
+  function applyFocus() {
+    var t = S.cam.stream && S.cam.stream.getVideoTracks ? S.cam.stream.getVideoTracks()[0] : null;
+    if (!t) return;
+    var modes = [];
+    try { modes = (t.getCapabilities && t.getCapabilities().focusMode) || []; } catch (e) { modes = []; }
+    if (modes.indexOf("continuous") >= 0) {
+      try {
+        var p = t.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+    }
   }
+
+  function syncFocusUI() { /* 已改為點按對焦，無滑桿 UI */ }
 
   function nearestStep(z) {
     var seq = [1, 2, 3, 5], best = 1, bd = 99;
@@ -558,21 +599,58 @@
         if (ico) ico.style.display = "block";
       }
     }
-    /* 相機內確認列 */
-    var rvBar = fsEl.querySelector("#camFsRvBar");
-    var rvTh = fsEl.querySelector("#camFsRvThumb");
-    var rvTx = fsEl.querySelector("#camFsRvTxt");
-    var rvNu = fsEl.querySelector("#camFsRvNum");
-    if (rvBar) rvBar.style.display = S.staging.length ? "flex" : "none";
-    if (rvTh) {
-      var l2 = S.staging[S.staging.length - 1];
-      if (l2) { rvTh.src = l2.dataUrl; rvTh.style.display = "block"; }
-      else rvTh.style.display = "none";
-    }
-    if (rvTx) rvTx.textContent = S.staging.length ? "確認剛拍的照片" : "";
-    if (rvNu) rvNu.textContent = String(S.staging.length);
+    /* 左下角確認格：縮圖＋張數 */
+    var stgCell = fsEl.querySelector("#camFsStageCell");
+    if (stgCell) stgCell.classList.toggle("has", !!S.staging.length);
     syncZoomUI();
     syncFocusUI();
+    if (sheetOpen) renderSheet();
+  }
+
+  /* ---------- 相機內暫存區面板 ---------- */
+  var sheetOpen = false;
+
+  function openSheet() {
+    if (!fsEl) return;
+    sheetOpen = true;
+    renderSheet();
+    var s = fsEl.querySelector("#camFsSheet");
+    if (s) s.classList.add("on");
+  }
+  function closeSheet() {
+    sheetOpen = false;
+    if (!fsEl) return;
+    var s = fsEl.querySelector("#camFsSheet");
+    if (s) s.classList.remove("on");
+  }
+  function renderSheet() {
+    if (!fsEl) return;
+    var body = fsEl.querySelector("#camFsSheetBody");
+    var n = fsEl.querySelector("#camFsSheetN");
+    if (n) n.textContent = String(S.staging.length);
+    if (!body) return;
+    if (!S.staging.length) {
+      body.innerHTML = '<div class="camfs-sheet-empty">暫存區是空的。拍完照會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
+      return;
+    }
+    var h = '<div class="camfs-sgrid">';
+    S.staging.forEach(function (it, i) {
+      var rot = ((it.rot || 0) % 360 + 360) % 360;
+      h += '<div class="camfs-sitem">' +
+        '<button type="button" class="camfs-sth" data-sact="open" data-sid="' + esc(it.id) + '">' +
+          '<img src="' + it.dataUrl + '" alt="" style="transform:rotate(' + rot + 'deg)">' +
+          '<span class="camfs-sidx">' + (i + 1) + '</span>' +
+          (it.stamp ? '<span class="camfs-sstamp">' + esc(dotDate(S.date)) + '</span>' : '') +
+        '</button>' +
+        '<div class="camfs-smeta">' + it.w + '×' + it.h + (it.zoom && it.zoom > 1 ? ' · ' + it.zoom + '×' : '') + '</div>' +
+        '<div class="camfs-sctrl">' +
+          '<button type="button" data-sact="rot" data-sid="' + esc(it.id) + '">↻</button>' +
+          '<button type="button" class="' + (it.stamp ? 'on' : '') + '" data-sact="stamp" data-sid="' + esc(it.id) + '">📅</button>' +
+          '<button type="button" class="del" data-sact="del" data-sid="' + esc(it.id) + '">✕</button>' +
+        '</div></div>';
+    });
+    h += '</div>';
+    body.innerHTML = h;
   }
 
   function showOverlay() {
@@ -606,7 +684,7 @@
   function startStream() {
     stopStream();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setMsg("此瀏覽器不支援網頁鏡頭；仍可用左側「相簿上傳」加入照片。");
+      setMsg("此瀏覽器不支援網頁鏡頭，無法使用時間相機。");
       return;
     }
     setMsg("鏡頭啟動中…");
@@ -638,7 +716,7 @@
       applyFocus();
     }).catch(function (e) {
       var m = (e && e.name === "NotAllowedError")
-        ? "未取得鏡頭權限，可用左側「相簿上傳」加入照片。"
+        ? "未取得鏡頭權限，請在瀏覽器設定允許相機後重試。"
         : ("鏡頭無法開啟：" + ((e && e.message) || e));
       S.cam.err = m;
       setMsg(m);
@@ -1024,7 +1102,8 @@
           '<button type="button" class="camrv-btn keep" id="camRvKeep">✓ 保留</button>' +
         '</div>' +
       '</div>';
-    document.body.appendChild(d);
+    /* 掛進相機覆蓋層內：全螢幕時只有 #camFs 會被渲染，掛在 body 會看不到 */
+    (fsEl || document.body).appendChild(d);
     rvEl = d;
 
     d.querySelector("#camRvClose").addEventListener("click", closeReview);
@@ -1218,8 +1297,6 @@
 
   /* ---------- 頁面渲染 ---------- */
   function render() {
-    if (S.view === "album") return renderAlbum();
-
     var d = db();
     var sh = curSheet();
     var h = "";
@@ -1238,13 +1315,8 @@
 
     h += '<section class="card"><div class="card-h"><div class="card-h-main">';
     h += '<div class="subcard-t" style="font-size:17px">📷 時間相機</div>';
-    h += '<div class="hint">App 內建相機（全螢幕、4:3 取景框、快門、1～5 倍變焦）；快門旁一格可「相簿上傳」多張。一個紀錄表一個資料夾，資料夾內以日期分類，資料夾名稱與標籤為紀錄表編號。可選壓不壓日期，暫存區可轉向與壓日期。</div>';
+    h += '<div class="hint">App 內建相機（全螢幕、4:3 取景框、快門、1～5 倍變焦、點按畫面對焦）。一個紀錄表一個資料夾，資料夾內以日期分類，資料夾名稱與標籤為紀錄表編號。可選壓不壓日期；拍完在相機內左下角點縮圖確認，可轉向、壓日期，確認後直接歸檔。</div>';
     h += '</div><div class="badge">' + list.length + ' 張</div></div><div class="card-b">';
-
-    /* 相簿入口 */
-    h += '<div class="alb-entry"><div class="alb-entry-txt"><div class="alb-entry-t">🖼 相簿</div>' +
-      '<div class="alb-entry-s">看已拍好／已歸檔的照片：大圖、左右切換、依紀錄表與日期分組、單張或整個資料夾下載。</div></div>' +
-      '<button type="button" class="btn primary" data-cam="view" data-view="album">🖼 打開相簿（' + S.photos.length + '）</button></div>';
 
     /* ① 歸檔資料夾 */
     h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">① 歸檔資料夾</div><div class="spacer"></div>' +
@@ -1287,50 +1359,19 @@
       '<span class="cam-big-s">' + esc(folderNo(sh)) + ' · ' + esc(dotDate(S.date)) + ' · 4:3 · 1～5 倍變焦</span></button>';
     h += '<div class="cam-native-opt">';
     h += '<label class="chk"><input type="checkbox" data-cam="stamp"' + (S.stamp ? " checked" : "") + '> 壓日期</label>';
-    h += '<button type="button" class="btn sm" data-cam="album">🖼 相簿上傳（可多張）</button>';
     h += '</div>';
     h += '<div class="muted-sm" style="margin-top:9px;line-height:1.7">' +
       '相機以全螢幕開啟：左上角 ✕ 關閉、右上角 📅 切換壓日期／⊞ 九宮格、下方快門拍照、' +
       '快門上方可拖曳滑桿或點 1×／2×／3×／5× 變焦（變焦會實際作用在拍出的照片上）、' +
-      '左側一格可從相簿一次選多張。' +
-      '<br>輸出為 JPEG、4:3 裁切、含 EXIF 拍攝時間；壓日期時日期會在右下角水平書寫（橫拍不會倒著或側著）。' +
-      '<br>未轉向、未壓日期的相簿照片，會直接保留原始檔（EXIF 完整）。</div>';
+      '點畫面上任何位置即以該點自動對焦（有對焦框動畫）。' +
+      '<br>拍完後左下角會出現剛拍照片的縮圖與張數，點下去可看大圖確認（可放大、左右切換、保留／刪除重拍）；' +
+      '長按左下角可開暫存區清單，可轉向、壓日期，確認後直接歸檔。' +
+      '<br>輸出為 JPEG、4:3 裁切、含 EXIF 拍攝時間；壓日期時日期會在右下角水平書寫（橫拍不會倒著或側著）。</div>';
     h += '</div>';
     h += '</div>';
 
-    /* ④ 暫存區 */
-    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">④ 暫存區</div><div class="spacer"></div>' +
-      '<div class="badge sm">' + S.staging.length + ' 張</div></div>';
-    if (!S.staging.length) {
-      h += '<div class="tbl-empty boxed">暫存區是空的。拍照或相簿上傳後會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
-    } else {
-      h += '<div class="cam-grid">';
-      S.staging.forEach(function (it, i) {
-        var rot = ((it.rot || 0) % 360 + 360) % 360;
-        h += '<div class="cam-item">';
-        h += '<div class="cam-thumb" data-cam="sopen" data-id="' + esc(it.id) + '" style="cursor:zoom-in"><img src="' + it.dataUrl + '" alt="" style="transform:rotate(' + rot + 'deg)">' +
-          '<span class="cam-idx">' + (i + 1) + '</span>' +
-          (it.stamp ? '<span class="cam-stamp">' + esc(dotDate(S.date)) + '</span>' : '') + '</div>';
-        h += '<div class="cam-name">' + it.w + '×' + it.h + (it.from === "album" ? " · 相簿" : " · 相機") +
-          (it.zoom && it.zoom > 1 ? " · " + it.zoom + "×" : "") + '</div>';
-        h += '<div class="cam-item-ctrl">';
-        h += '<button type="button" class="btn sm" data-cam="rot" data-id="' + esc(it.id) + '">↻ 轉向</button>';
-        h += '<button type="button" class="btn sm' + (it.stamp ? " primary" : "") + '" data-cam="tstamp" data-id="' + esc(it.id) + '">' +
-          (it.stamp ? "✓ 已壓日期" : "壓日期") + '</button>';
-        h += '<button type="button" class="xbtn" data-cam="sdel" data-id="' + esc(it.id) + '" title="移除">×</button>';
-        h += '</div></div>';
-      });
-      h += '</div>';
-      h += '<div class="opt-add" style="margin-top:11px">';
-      h += '<button type="button" class="btn primary" data-cam="commit"' + (S.busy ? " disabled" : "") + '>' +
-        (S.busy ? "歸檔中…" : "☁ 歸檔到「" + esc(folderNo(sh)) + " / " + esc(S.date) + "」（" + S.staging.length + " 張）") + '</button>';
-      h += '<button type="button" class="btn ghost sm" data-cam="sclear">清空暫存區</button>';
-      h += '</div>';
-    }
-    h += '</div>';
-
-    /* ⑤ 已歸檔 */
-    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">⑤ 已歸檔</div><div class="spacer"></div>' +
+    /* ③ 已歸檔 */
+    h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">③ 已歸檔</div><div class="spacer"></div>' +
       '<div class="badge sm">' + dayList.length + ' 張 · ' + esc(dotDate(S.date)) + '</div></div>';
     if (!dayList.length) {
       h += '<div class="tbl-empty boxed">這個日期還沒有照片。</div>';
@@ -1388,13 +1429,6 @@
       A().render(); return;
     }
     if (act === "opencam") { openCam(); return; }
-    if (act === "album") {
-      var d = buildOverlay();
-      var i = d.querySelector("#camAlbum");
-      try { i.value = ""; } catch (er) {}
-      i.click();
-      return;
-    }
     if (act === "sopen") {
       var si = -1;
       for (var k = 0; k < S.staging.length; k++) { if (S.staging[k].id === id) { si = k; break; } }

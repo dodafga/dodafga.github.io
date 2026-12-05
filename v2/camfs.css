@@ -179,3 +179,77 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
   .camfs-cell .cico{font-size:16px}
   .camfs-pbtn{width:28px;height:28px;font-size:13px}
 }
+
+/* ---------- 變焦列 ---------- */
+.camfs-zoom{
+  flex:none;display:flex;align-items:center;gap:9px;
+  padding:6px 16px 2px;background:#000;
+}
+.camfs-zq{display:flex;gap:4px;flex:none}
+.camfs-zq button{
+  appearance:none;cursor:pointer;font-family:inherit;
+  min-width:34px;height:26px;padding:0 7px;border-radius:13px;border:0;
+  background:rgba(255,255,255,.14);color:rgba(255,255,255,.72);
+  font-size:11.5px;font-weight:800;line-height:1;transition:.15s;
+}
+.camfs-zq button.on{background:#FFD60A;color:#000}
+.camfs-zq button:active{transform:scale(.92)}
+.camfs-zoom input[type=range]{
+  flex:1 1 auto;min-width:0;height:22px;-webkit-appearance:none;appearance:none;
+  background:transparent;margin:0;
+}
+.camfs-zoom input[type=range]::-webkit-slider-runnable-track{
+  height:3px;border-radius:2px;background:rgba(255,255,255,.3);
+}
+.camfs-zoom input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#FFD60A;margin-top:-6px;border:0;
+}
+.camfs-zoom input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.camfs-zoom input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#FFD60A}
+.camfs-zval{
+  flex:none;min-width:38px;text-align:right;font-size:11.5px;font-weight:800;
+  color:#FFD60A;font-variant-numeric:tabular-nums;
+}
+
+/* ---------- 焦距列 ---------- */
+.camfs-focus{
+  flex:none;display:flex;align-items:center;gap:9px;
+  padding:2px 16px 6px;background:#000;
+}
+.camfs-flab{flex:none;font-size:11px;font-weight:800;color:rgba(255,255,255,.6);letter-spacing:.05em}
+.camfs-focus input[type=range]{
+  flex:1 1 auto;min-width:0;height:22px;-webkit-appearance:none;appearance:none;
+  background:transparent;margin:0;
+}
+.camfs-focus input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.camfs-focus input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#fff;margin-top:-6px;border:0;
+}
+.camfs-focus input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.camfs-focus input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#fff}
+.camfs-fval{
+  flex:none;min-width:52px;text-align:right;font-size:11px;font-weight:800;
+  color:rgba(255,255,255,.8);font-variant-numeric:tabular-nums;
+}
+.camfs-fauto{
+  appearance:none;cursor:pointer;font-family:inherit;flex:none;
+  width:30px;height:24px;border-radius:12px;border:0;
+  background:rgba(255,255,255,.14);color:rgba(255,255,255,.7);
+  font-size:10.5px;font-weight:800;line-height:1;transition:.15s;
+}
+.camfs-fauto.on{background:#FFD60A;color:#000}
+.camfs-fauto:active{transform:scale(.92)}
+
+.camfs-zcell .zlab{
+  position:static;background:transparent;color:rgba(255,255,255,.55);
+  font-size:9px;font-weight:700;min-width:0;height:auto;padding:0;
+  display:block;line-height:1;
+}
+
+@media(orientation:landscape){
+  .camfs-zoom{padding:3px 14px 0}
+  .camfs-focus{padding:1px 14px 3px}
+  .camfs-zq button{min-width:30px;height:23px;font-size:10.5px}
+}

@@ -659,6 +659,8 @@
     if (n) n.textContent = String(S.staging.length);
     if (!body) return;
     if (!S.staging.length) {
+      var cb0 = fsEl.querySelector("#camFsSheetCommit");
+      if (cb0) cb0.textContent = "\u2601 \u6b78\u6a94";
       body.innerHTML = '<div class="camfs-sheet-empty">暫存區是空的。拍完照會先放在這裡，可轉向、壓日期，確認後再歸檔。</div>';
       return;
     }
@@ -687,6 +689,8 @@
       '</div>';
     h += '</div>';
     body.innerHTML = h;
+    var cb = fsEl.querySelector("#camFsSheetCommit");
+    if (cb) cb.textContent = "\u2601 \u6b78\u6a94\uff08" + n + " \u5f35\uff09";
   }
 
   function showOverlay() {

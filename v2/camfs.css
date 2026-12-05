@@ -253,3 +253,106 @@ html.cam-lock, html.cam-lock body{overflow:hidden;overscroll-behavior:none;heigh
   .camfs-focus{padding:1px 14px 3px}
   .camfs-zq button{min-width:30px;height:23px;font-size:10.5px}
 }
+
+/* ---------- 相機內確認列（剛拍的照片） ---------- */
+.camfs-rvbar{
+  flex:none;display:none;justify-content:center;
+  padding:4px 16px 0;background:#000;
+}
+.camfs-rvbtn{
+  appearance:none;cursor:pointer;font-family:inherit;
+  display:flex;align-items:center;gap:8px;
+  max-width:100%;padding:5px 12px 5px 5px;border-radius:22px;border:0;
+  background:rgba(255,255,255,.12);color:#fff;
+  transition:.15s;
+}
+.camfs-rvbtn:active{transform:scale(.96);background:rgba(255,255,255,.22)}
+.camfs-rvbtn img{
+  width:34px;height:34px;border-radius:8px;object-fit:cover;display:none;flex:none;
+  background:#222;
+}
+.camfs-rvbtn span{font-size:12px;font-weight:800;white-space:nowrap}
+.camfs-rvbtn i{
+  flex:none;min-width:20px;height:20px;border-radius:10px;background:#FFD60A;color:#000;
+  font-size:11px;font-weight:900;font-style:normal;line-height:20px;text-align:center;padding:0 5px;
+}
+
+/* ---------- 相機內確認（大圖檢視） ---------- */
+.camrv{
+  position:fixed;inset:0;z-index:9950;background:#000;color:#fff;
+  display:none;flex-direction:column;
+  -webkit-user-select:none;user-select:none;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.camrv.on{display:flex}
+.camrv-top{
+  flex:none;display:flex;align-items:center;gap:8px;
+  padding:10px 12px 8px;background:#000;
+}
+.camrv-ico{
+  appearance:none;cursor:pointer;flex:none;
+  width:38px;height:38px;border-radius:50%;border:0;
+  background:rgba(255,255,255,.12);color:#fff;font-size:16px;line-height:1;
+  font-family:inherit;display:flex;align-items:center;justify-content:center;
+  transition:.15s;
+}
+.camrv-ico:active{transform:scale(.9);background:rgba(255,255,255,.24)}
+.camrv-ico.on{background:#FFD60A;color:#000}
+.camrv-info{flex:1 1 auto;min-width:0;text-align:center;line-height:1.25}
+.camrv-info b{display:block;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camrv-info i{display:block;font-size:10.5px;font-style:normal;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.camrv-stage{
+  flex:1 1 auto;position:relative;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;background:#000;touch-action:none;
+}
+.camrv-stage img{
+  max-width:100%;max-height:100%;object-fit:contain;
+  transition:transform .12s ease-out;will-change:transform;
+  transform-origin:center center;
+}
+.camrv-nav{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(0,0,0,.45);color:#fff;font-size:24px;line-height:1;
+  font-family:inherit;display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(4px);
+}
+.camrv-nav.prev{left:8px}
+.camrv-nav.next{right:8px}
+.camrv-nav:active{background:rgba(255,255,255,.3)}
+.camrv-zoomhint{
+  position:absolute;right:10px;bottom:10px;
+  padding:3px 8px;border-radius:10px;background:rgba(0,0,0,.55);
+  font-size:11px;font-weight:800;color:#FFD60A;opacity:0;transition:.15s;
+  font-variant-numeric:tabular-nums;
+}
+
+.camrv-bot{
+  flex:none;padding:8px 14px 12px;background:#000;
+}
+.camrv-count{
+  text-align:center;font-size:11.5px;font-weight:800;
+  color:rgba(255,255,255,.6);margin-bottom:8px;font-variant-numeric:tabular-nums;
+}
+.camrv-acts{display:flex;gap:10px}
+.camrv-btn{
+  appearance:none;cursor:pointer;font-family:inherit;flex:1 1 0;
+  height:46px;border-radius:23px;border:0;
+  font-size:14px;font-weight:900;transition:.15s;
+}
+.camrv-btn:active{transform:scale(.97)}
+.camrv-btn.del{background:rgba(255,69,58,.18);color:#FF6B60;border:1px solid rgba(255,69,58,.5)}
+.camrv-btn.keep{background:#FFD60A;color:#000}
+
+@media(orientation:landscape){
+  .camrv-top{padding:6px 12px 4px}
+  .camrv-ico{width:34px;height:34px;font-size:15px}
+  .camrv-bot{padding:4px 14px 8px}
+  .camrv-count{margin-bottom:5px}
+  .camrv-btn{height:40px;font-size:13px}
+  .camfs-rvbar{padding:2px 16px 0}
+  .camfs-rvbtn img{width:28px;height:28px}
+}

@@ -334,6 +334,13 @@
         '<span class="camfs-fval" id="camFsFocusVal">自動</span>' +
         '<button type="button" class="camfs-fauto on" id="camFsFocusAuto" aria-label="自動對焦">AF</button>' +
       '</div>' +
+      '<div class="camfs-rvbar" id="camFsRvBar">' +
+        '<button type="button" class="camfs-rvbtn" id="camFsRvOpen">' +
+          '<img id="camFsRvThumb" alt="">' +
+          '<span id="camFsRvTxt">確認剛拍的照片</span>' +
+          '<i id="camFsRvNum">0</i>' +
+        '</button>' +
+      '</div>' +
       '<div class="camfs-bot">' +
         '<div class="camfs-mode"><span class="on">拍照</span><span class="off">錄影</span></div>' +
         '<div class="camfs-row">' +
@@ -367,6 +374,11 @@
       var i = d.querySelector("#camAlbum");
       try { i.value = ""; } catch (e) {}
       i.click();
+    });
+    /* 相機內確認：點「剛拍的照片」直接開大圖 */
+    d.querySelector("#camFsRvOpen").addEventListener("click", function () {
+      if (!S.staging.length) { toast("暫存區還沒有照片", "bad"); return; }
+      openReview(S.staging.length - 1);
     });
     d.querySelector("#camAlbum").addEventListener("change", function (e) {
       var f = e.target.files;
@@ -546,6 +558,19 @@
         if (ico) ico.style.display = "block";
       }
     }
+    /* 相機內確認列 */
+    var rvBar = fsEl.querySelector("#camFsRvBar");
+    var rvTh = fsEl.querySelector("#camFsRvThumb");
+    var rvTx = fsEl.querySelector("#camFsRvTxt");
+    var rvNu = fsEl.querySelector("#camFsRvNum");
+    if (rvBar) rvBar.style.display = S.staging.length ? "flex" : "none";
+    if (rvTh) {
+      var l2 = S.staging[S.staging.length - 1];
+      if (l2) { rvTh.src = l2.dataUrl; rvTh.style.display = "block"; }
+      else rvTh.style.display = "none";
+    }
+    if (rvTx) rvTx.textContent = S.staging.length ? "確認剛拍的照片" : "";
+    if (rvNu) rvNu.textContent = String(S.staging.length);
     syncZoomUI();
     syncFocusUI();
   }
@@ -632,6 +657,7 @@
   function closeCam() {
     stopStream();
     S.cam.on = false;
+    if (rvEl) { rvEl.classList.remove("on"); rvZoom = 1; rvPanX = 0; rvPanY = 0; }
     if (fsEl) fsEl.classList.remove("on");
     document.documentElement.classList.remove("cam-lock");
     if (document.fullscreenElement && document.exitFullscreen) {
@@ -968,6 +994,196 @@
     lbEl.querySelector("#albLbCount").textContent = (lbIdx + 1) + " / " + lbList.length;
   }
 
+  /* ============================================================
+     相機內確認（Review）— 不離開相機，直接看大圖、左右切換、保留／刪除重拍
+     ============================================================ */
+  var rvEl = null, rvIdx = 0, rvZoom = 1, rvPanX = 0, rvPanY = 0;
+
+  function buildReview() {
+    if (rvEl) return rvEl;
+    var d = document.createElement("div");
+    d.className = "camrv";
+    d.id = "camRv";
+    d.innerHTML =
+      '<div class="camrv-top">' +
+        '<button type="button" class="camrv-ico" id="camRvClose" aria-label="關閉確認">✕</button>' +
+        '<div class="camrv-info"><b id="camRvName">—</b><i id="camRvMeta">—</i></div>' +
+        '<button type="button" class="camrv-ico" id="camRvRot" aria-label="轉向">↻</button>' +
+        '<button type="button" class="camrv-ico" id="camRvStamp" aria-label="壓日期">📅</button>' +
+      '</div>' +
+      '<div class="camrv-stage" id="camRvStage">' +
+        '<img id="camRvImg" alt="">' +
+        '<button type="button" class="camrv-nav prev" id="camRvPrev" aria-label="上一張">‹</button>' +
+        '<button type="button" class="camrv-nav next" id="camRvNext" aria-label="下一張">›</button>' +
+        '<div class="camrv-zoomhint" id="camRvZoomHint">1.0×</div>' +
+      '</div>' +
+      '<div class="camrv-bot">' +
+        '<div class="camrv-count" id="camRvCount">0 / 0</div>' +
+        '<div class="camrv-acts">' +
+          '<button type="button" class="camrv-btn del" id="camRvDel">🗑 刪除重拍</button>' +
+          '<button type="button" class="camrv-btn keep" id="camRvKeep">✓ 保留</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(d);
+    rvEl = d;
+
+    d.querySelector("#camRvClose").addEventListener("click", closeReview);
+    d.querySelector("#camRvPrev").addEventListener("click", function () { rvGo(-1); });
+    d.querySelector("#camRvNext").addEventListener("click", function () { rvGo(1); });
+    d.querySelector("#camRvKeep").addEventListener("click", function () {
+      closeReview();
+      toast("已保留（暫存區 " + S.staging.length + " 張）");
+    });
+    d.querySelector("#camRvDel").addEventListener("click", function () {
+      var it = S.staging[rvIdx];
+      if (!it) return;
+      S.staging = S.staging.filter(function (x) { return x.id !== it.id; });
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
+      A().render();
+      toast("已刪除，可重拍");
+      if (!S.staging.length) { closeReview(); return; }
+      if (rvIdx >= S.staging.length) rvIdx = S.staging.length - 1;
+      rvShow();
+    });
+    d.querySelector("#camRvRot").addEventListener("click", function () {
+      var it = S.staging[rvIdx];
+      if (!it) return;
+      it.rot = ((it.rot || 0) + 90) % 360;
+      rvShow();
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
+      A().render();
+    });
+    d.querySelector("#camRvStamp").addEventListener("click", function () {
+      var it = S.staging[rvIdx];
+      if (!it) return;
+      it.stamp = !it.stamp;
+      rvShow();
+      if (fsEl && fsEl.classList.contains("on")) syncOverlay();
+      A().render();
+    });
+
+    /* 點背景關閉 */
+    d.querySelector("#camRvStage").addEventListener("click", function (e) {
+      if (e.target.id === "camRvStage") closeReview();
+    });
+
+    /* 雙擊放大 / 縮回 */
+    var lastTap = 0;
+    d.querySelector("#camRvStage").addEventListener("touchend", function (e) {
+      if (e.touches && e.touches.length) return;
+      var now = Date.now();
+      if (now - lastTap < 300) {
+        rvZoom = rvZoom > 1 ? 1 : 2.5;
+        rvPanX = 0; rvPanY = 0;
+        rvApplyZoom();
+        lastTap = 0;
+      } else lastTap = now;
+    }, { passive: true });
+
+    /* 雙指縮放 + 單指拖曳 + 左右滑切換 */
+    var pinch0 = 0, z0 = 1, sx = 0, sy = 0, px0 = 0, py0 = 0, moved = false, dragging = false;
+    var stage = d.querySelector("#camRvStage");
+    stage.addEventListener("touchstart", function (e) {
+      if (e.touches.length === 2) {
+        pinch0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        z0 = rvZoom; dragging = false;
+      } else if (e.touches.length === 1) {
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+        px0 = rvPanX; py0 = rvPanY; moved = false; dragging = rvZoom > 1;
+      }
+    }, { passive: true });
+    stage.addEventListener("touchmove", function (e) {
+      if (e.touches.length === 2 && pinch0 > 0) {
+        var dd = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        rvZoom = Math.max(1, Math.min(6, z0 * (dd / pinch0)));
+        rvApplyZoom();
+        return;
+      }
+      if (e.touches.length === 1) {
+        var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) moved = true;
+        if (dragging) { rvPanX = px0 + dx; rvPanY = py0 + dy; rvApplyZoom(); }
+      }
+    }, { passive: true });
+    stage.addEventListener("touchend", function (e) {
+      if (e.touches && e.touches.length) return;
+      if (pinch0 > 0) { pinch0 = 0; if (rvZoom < 1.05) { rvZoom = 1; rvPanX = 0; rvPanY = 0; rvApplyZoom(); } return; }
+      if (dragging) { dragging = false; return; }
+      if (!moved) return;
+      var t = e.changedTouches[0];
+      var ddx = t.clientX - sx;
+      if (Math.abs(ddx) > 45) rvGo(ddx < 0 ? 1 : -1);
+    }, { passive: true });
+
+    document.addEventListener("keydown", function (e) {
+      if (!rvEl || !rvEl.classList.contains("on")) return;
+      if (e.key === "ArrowLeft") rvGo(-1);
+      else if (e.key === "ArrowRight") rvGo(1);
+      else if (e.key === "Escape") closeReview();
+    });
+    return d;
+  }
+
+  function rvApplyZoom() {
+    if (!rvEl) return;
+    var img = rvEl.querySelector("#camRvImg");
+    if (img) {
+      img.style.transform = "translate(" + rvPanX + "px," + rvPanY + "px) scale(" + rvZoom + ")";
+      img.style.cursor = rvZoom > 1 ? "grab" : "zoom-in";
+    }
+    var hint = rvEl.querySelector("#camRvZoomHint");
+    if (hint) {
+      hint.textContent = rvZoom.toFixed(1) + "×";
+      hint.style.opacity = rvZoom > 1.02 ? "1" : "0";
+    }
+  }
+
+  function openReview(idx) {
+    if (!S.staging.length) return;
+    var d = buildReview();
+    rvIdx = Math.max(0, Math.min(S.staging.length - 1, idx || 0));
+    rvZoom = 1; rvPanX = 0; rvPanY = 0;
+    d.classList.add("on");
+    document.documentElement.classList.add("cam-lock");
+    rvShow();
+  }
+  function closeReview() {
+    if (!rvEl) return;
+    rvEl.classList.remove("on");
+    rvZoom = 1; rvPanX = 0; rvPanY = 0;
+    if (!(fsEl && fsEl.classList.contains("on"))) {
+      document.documentElement.classList.remove("cam-lock");
+    }
+  }
+  function rvGo(delta) {
+    if (!S.staging.length) return;
+    rvIdx = (rvIdx + delta + S.staging.length) % S.staging.length;
+    rvZoom = 1; rvPanX = 0; rvPanY = 0;
+    rvShow();
+  }
+  function rvShow() {
+    if (!rvEl) return;
+    var it = S.staging[rvIdx];
+    if (!it) { closeReview(); return; }
+    var img = rvEl.querySelector("#camRvImg");
+    var rot = ((it.rot || 0) % 360 + 360) % 360;
+    img.src = it.dataUrl;
+    img.style.transform = "translate(0px,0px) scale(1) rotate(" + rot + "deg)";
+    rvZoom = 1; rvPanX = 0; rvPanY = 0;
+    rvApplyZoom();
+    rvEl.querySelector("#camRvName").textContent = "第 " + (rvIdx + 1) + " 張";
+    rvEl.querySelector("#camRvMeta").textContent =
+      it.w + "×" + it.h + (it.from === "album" ? " · 相簿" : " · 相機") +
+      (it.zoom && it.zoom > 1 ? " · " + it.zoom + "×" : "") +
+      (it.stamp ? " · 已壓日期" : "");
+    rvEl.querySelector("#camRvCount").textContent = (rvIdx + 1) + " / " + S.staging.length;
+    var sb = rvEl.querySelector("#camRvStamp");
+    if (sb) sb.classList.toggle("on", !!it.stamp);
+    var prev = rvEl.querySelector("#camRvPrev"), next = rvEl.querySelector("#camRvNext");
+    if (prev) prev.style.display = S.staging.length > 1 ? "flex" : "none";
+    if (next) next.style.display = S.staging.length > 1 ? "flex" : "none";
+  }
+
   function downloadOne(p) {
     var a = document.createElement("a");
     a.href = p.dataUrl; a.download = p.name;
@@ -1092,7 +1308,7 @@
       S.staging.forEach(function (it, i) {
         var rot = ((it.rot || 0) % 360 + 360) % 360;
         h += '<div class="cam-item">';
-        h += '<div class="cam-thumb"><img src="' + it.dataUrl + '" alt="" style="transform:rotate(' + rot + 'deg)">' +
+        h += '<div class="cam-thumb" data-cam="sopen" data-id="' + esc(it.id) + '" style="cursor:zoom-in"><img src="' + it.dataUrl + '" alt="" style="transform:rotate(' + rot + 'deg)">' +
           '<span class="cam-idx">' + (i + 1) + '</span>' +
           (it.stamp ? '<span class="cam-stamp">' + esc(dotDate(S.date)) + '</span>' : '') + '</div>';
         h += '<div class="cam-name">' + it.w + '×' + it.h + (it.from === "album" ? " · 相簿" : " · 相機") +
@@ -1179,6 +1395,12 @@
       i.click();
       return;
     }
+    if (act === "sopen") {
+      var si = -1;
+      for (var k = 0; k < S.staging.length; k++) { if (S.staging[k].id === id) { si = k; break; } }
+      if (si >= 0) openReview(si);
+      return;
+    }
     if (act === "rot") {
       var it = S.staging.filter(function (x) { return x.id === id; })[0];
       if (it) { it.rot = ((it.rot || 0) + 90) % 360; A().render(); }
@@ -1248,6 +1470,7 @@
     onFileChange: onFileChange,
     openCam: openCam,
     closeCam: closeCam,
+    openReview: openReview,
     shoot: shoot,
     addFiles: addFiles,
     setZoom: setZoom,

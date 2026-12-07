@@ -132,6 +132,14 @@
         if (typeof d.infoQuery.show[k] !== "boolean") d.infoQuery.show[k] = true;
       });
       d.sheets.forEach(normSheet);
+      /* 一次性遷移：舊版預設「未固定」，改版後一律預設鎖定。
+         只跑一次，之後使用者自己按「✏️ 編輯」的狀態不會被覆蓋。 */
+      if (d.lockDefaultMigrated !== true) {
+        d.sheets.forEach(function (s) { s.locked = true; });
+        d.peopleLocked = true;
+        d.zonesLocked = true;
+        d.lockDefaultMigrated = true;
+      }
       return d;
     } catch (e) { return blankDB(); }
   }

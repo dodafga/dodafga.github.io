@@ -1,25 +1,20 @@
 import os, subprocess, sys
 
-FILES = {
-    "v2/app.js": "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/app/app.js",
-    "v2/index.html": "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/index_v4/index.html",
-}
-
 def sh(*a, check=True):
     print("+", " ".join(a), flush=True)
     r = subprocess.run(a, capture_output=True, text=True)
-    print(r.stdout[-2000:], r.stderr[-2000:], flush=True)
+    print(r.stdout[-3000:], r.stderr[-3000:], flush=True)
     if check and r.returncode != 0:
         sys.exit("FAILED: " + " ".join(a))
     return r
 
-for path, url in FILES.items():
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    sh("curl", "-fsSL", "--retry", "3", "-o", path, url)
-    size = os.path.getsize(path)
-    print(path, size, flush=True)
-    if size < 1000:
-        sys.exit("too small: " + path)
+# The correct v2/app.js already exists in history at 1f684c50 (60,556 bytes, has nosLocked).
+sh("git", "checkout", "1f684c50", "--", "v2/app.js")
+
+size = os.path.getsize("v2/app.js")
+print("v2/app.js size:", size, flush=True)
+if size < 50000:
+    sys.exit("app.js too small: %d" % size)
 
 js = open("v2/app.js", encoding="utf-8").read()
 print("nosLocked:", js.count("nosLocked"), flush=True)
@@ -28,8 +23,8 @@ if "nosLocked" not in js:
 
 sh("git", "config", "user.name", "dodafga")
 sh("git", "config", "user.email", "dodafga@users.noreply.github.com")
-sh("git", "add", "v2/app.js", "v2/index.html")
-sh("git", "commit", "-m", "feat(v2): separate header and inspection-record blocks, add number dropdown", check=False)
+sh("git", "add", "v2/app.js")
+sh("git", "commit", "-m", "fix(v2): restore app.js (was corrupted by placeholder)", check=False)
 sh("git", "push", "origin", "HEAD:main")
 
 for p in [".github/workflows/apply-patch.yml", "_patch/apply.py"]:

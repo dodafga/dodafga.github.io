@@ -132,14 +132,6 @@
         if (typeof d.infoQuery.show[k] !== "boolean") d.infoQuery.show[k] = true;
       });
       d.sheets.forEach(normSheet);
-      /* 一次性遷移：舊版預設「未固定」，改版後一律預設鎖定。
-         只跑一次，之後使用者自己按「✏️ 編輯」的狀態不會被覆蓋。 */
-      if (d.lockDefaultMigrated !== true) {
-        d.sheets.forEach(function (s) { s.locked = true; });
-        d.peopleLocked = true;
-        d.zonesLocked = true;
-        d.lockDefaultMigrated = true;
-      }
       return d;
     } catch (e) { return blankDB(); }
   }
@@ -203,6 +195,17 @@
   }
 
   var db = load();
+  /* 一次性遷移：舊版預設「未固定」，改版後一律預設鎖定。
+     只跑一次並立刻存檔（save 會觸發雲端推送），
+     之後使用者自己按「✏️ 編輯」的狀態不會再被覆蓋。 */
+  (function migrateLockDefault() {
+    if (db.lockDefaultMigrated === true) return;
+    (db.sheets || []).forEach(function (s) { s.locked = true; });
+    db.peopleLocked = true;
+    db.zonesLocked = true;
+    db.lockDefaultMigrated = true;
+    save();
+  })();
   var camLoaded = false;
 
   function activeSheet() {
@@ -1304,9 +1307,9 @@
         if (!obj.people || typeof obj.people !== "object") obj.people = { insp: [], sup: [] };
         if (!Array.isArray(obj.people.insp)) obj.people.insp = [];
         if (!Array.isArray(obj.people.sup)) obj.people.sup = [];
-        if (typeof obj.peopleLocked !== "boolean") obj.peopleLocked = false;
+        if (typeof obj.peopleLocked !== "boolean") obj.peopleLocked = true;
         if (!Array.isArray(obj.zones)) obj.zones = [];
-        if (typeof obj.zonesLocked !== "boolean") obj.zonesLocked = false;
+        if (typeof obj.zonesLocked !== "boolean") obj.zonesLocked = true;
         if (obj.page !== "forms") obj.page = "sheet";
         obj.sheets.forEach(normSheet);
         db = obj;

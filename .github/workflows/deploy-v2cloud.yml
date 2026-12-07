@@ -1,8 +1,8 @@
-name: deploy-v2cloud
+name: deploy-v2cloud2
 on:
   push:
     paths:
-      - '.github/workflows/deploy-v2cloud.yml'
+      - '.github/workflows/deploy-v2cloud2.yml'
 permissions:
   contents: write
 jobs:
@@ -19,8 +19,8 @@ jobs:
           tar xzf /tmp/v2.tgz -C v2
           ls -la v2
           sha256sum v2/index.html v2/cloud.js v2/app.js v2/cam.js
-          grep -c "20261207a" v2/index.html
-          grep -c "V2CLOUD" v2/index.html
+          grep -c "cloud.js" v2/index.html
+          grep -c "cloudBadge" v2/index.html
           node --check v2/cloud.js && echo CLOUD_SYNTAX_OK
           node --check v2/app.js && echo APP_SYNTAX_OK
           node --check v2/cam.js && echo CAM_SYNTAX_OK
@@ -28,7 +28,8 @@ jobs:
         run: |
           git config user.name "deploy-bot"
           git config user.email "deploy@local"
-          git rm -q .github/workflows/deploy-v2cloud.yml
+          git rm -q .github/workflows/deploy-v2cloud2.yml
+          git rm -q .github/workflows/deploy-v2cloud.yml || true
           git add v2
           git diff --cached --stat
           git commit -m "v2: add Supabase backend (state sync + photo storage)"

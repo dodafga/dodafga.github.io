@@ -1,0 +1,34 @@
+name: deploy-photoroot
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-photoroot.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract
+        run: |
+          set -e
+          curl -sSL --fail -o /tmp/pr.tgz "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/photoroot.tgz?tk=c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL3Bob3Rvcm9vdC50Z3o6MTc5NjYzNTM2Ng.Y2Q3ODNlYzVjMDI0NWUxZTJiYzg2YTRlOTk0YzM2NmQ"
+          ls -la /tmp/pr.tgz
+          tar xzf /tmp/pr.tgz -C .
+          sha256sum assets/gdrive-photo.js drive/index.html v2/app.js v2/cam.js v2/index.html v2/drive.js
+          node --check assets/gdrive-photo.js && echo GP_OK
+          node --check v2/app.js && echo APP_OK
+          node --check v2/cam.js && echo CAM_OK
+          node --check v2/drive.js && echo DRIVE_OK
+          grep -c "查驗助手" drive/index.html
+          grep -c "V2DRIVE" v2/cam.js
+      - name: Commit and self-clean
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@local"
+          git rm -q .github/workflows/deploy-photoroot.yml
+          git add assets/gdrive-photo.js drive/index.html v2
+          git diff --cached --stat
+          git commit -m "photo archive path -> 查驗助手/{原版,V2}/日期; v2 edit toggle"
+          git push

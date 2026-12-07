@@ -111,6 +111,7 @@
       infoSel: null
     };
   }
+  var lockMigrationApplied = false;
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
@@ -132,6 +133,16 @@
         if (typeof d.infoQuery.show[k] !== "boolean") d.infoQuery.show[k] = true;
       });
       d.sheets.forEach(normSheet);
+      /* 一次性遷移：舊版預設「未固定」，改版後一律預設鎖定。
+         這裡只改記憶體中的資料，實際存檔由呼叫端負責，
+         避免在雲端拉取覆蓋後又遺失。 */
+      if (d.lockDefaultMigrated !== true) {
+        d.sheets.forEach(function (s) { s.locked = true; });
+        d.peopleLocked = true;
+        d.zonesLocked = true;
+        d.lockDefaultMigrated = true;
+        lockMigrationApplied = true;
+      }
       return d;
     } catch (e) { return blankDB(); }
   }
@@ -195,17 +206,8 @@
   }
 
   var db = load();
-  /* 一次性遷移：舊版預設「未固定」，改版後一律預設鎖定。
-     只跑一次並立刻存檔（save 會觸發雲端推送），
-     之後使用者自己按「✏️ 編輯」的狀態不會再被覆蓋。 */
-  (function migrateLockDefault() {
-    if (db.lockDefaultMigrated === true) return;
-    (db.sheets || []).forEach(function (s) { s.locked = true; });
-    db.peopleLocked = true;
-    db.zonesLocked = true;
-    db.lockDefaultMigrated = true;
-    save();
-  })();
+  /* 若剛才套用了鎖定預設遷移，立刻存檔（會觸發雲端推送） */
+  if (lockMigrationApplied) { lockMigrationApplied = false; save(); }
   var camLoaded = false;
 
   function activeSheet() {
@@ -1362,6 +1364,7 @@
     window.V2CLOUD.onChange(function (evt, d) {
       if (evt === "pull" && d && d.changed) {
         db = load();
+        if (lockMigrationApplied) { lockMigrationApplied = false; save(); }
         render();
         toast("已從雲端同步最新資料");
       }

@@ -955,6 +955,13 @@
       S.busy = false;
       A().render();
       toast("已歸檔 " + recs.length + " 張到「" + no + " / " + date + "」");
+      /* 上傳雲端（背景進行，失敗不影響本機已歸檔的結果） */
+      if (window.V2CLOUD) {
+        window.V2CLOUD.uploadMany(recs).then(function (n) {
+          if (n > 0) toast("☁ 已上傳 " + n + " 張到雲端");
+          else toast("⚠ 雲端上傳未完成，照片仍在本機", "bad");
+        });
+      }
     }).catch(function (e) {
       S.busy = false;
       A().render();

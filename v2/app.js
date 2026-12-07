@@ -1343,4 +1343,31 @@
   });
 
   render();
+
+  /* ---------- 雲端後端（Supabase） ---------- */
+  /* 本機 localStorage 當快取，雲端 v2_state 當正本。
+     雲端有較新資料時，重新載入並重繪；本機較新時由 cloud.js 自動推上去。 */
+  if (window.V2CLOUD) {
+    window.V2CLOUD.onChange(function (evt, d) {
+      if (evt === "pull" && d && d.changed) {
+        db = load();
+        render();
+        toast("已從雲端同步最新資料");
+      }
+      if (evt === "error" && d && d.where === "pullState") {
+        setCloudBadge(false);
+      }
+      if (evt === "push" || evt === "ready") setCloudBadge(true);
+    });
+    window.V2CLOUD.init().then(function () {
+      setCloudBadge(window.V2CLOUD.info().online);
+    });
+  }
+
+  function setCloudBadge(ok) {
+    var el = $("cloudBadge");
+    if (!el) return;
+    el.textContent = ok ? "☁ 已連線雲端" : "⚠ 離線（本機暫存）";
+    el.className = "cloud-badge " + (ok ? "on" : "off");
+  }
 })();

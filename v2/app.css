@@ -204,3 +204,17 @@
   .stg-nav .btn.sm{min-width:74px;font-size:11.5px;padding:5px 8px}
   .stg-ctrl .btn.sm{font-size:11px;padding:5px 8px}
 }
+
+/* ---------- 雲端狀態徽章 ---------- */
+.cloud-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:11.5px;line-height:1;padding:5px 9px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.35);color:#fff;
+  background:rgba(255,255,255,.14);white-space:nowrap;
+  font-weight:600;letter-spacing:.2px;
+}
+.cloud-badge.on{background:rgba(46,160,67,.85);border-color:rgba(46,160,67,.9)}
+.cloud-badge.off{background:rgba(200,60,50,.85);border-color:rgba(200,60,50,.9)}
+@media (max-width:520px){
+  .cloud-badge{font-size:10.5px;padding:4px 7px}
+}

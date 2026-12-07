@@ -1,4 +1,4 @@
-name: apply-patch-v3
+name: apply-patch
 on:
   push:
     paths:
@@ -15,4 +15,4 @@ jobs:
           fetch-depth: 0
       - name: Apply patch
         run: python3 _patch/apply.py
-# trigger 2026-12-08
+# trigger 2026-12-08T19:50Z

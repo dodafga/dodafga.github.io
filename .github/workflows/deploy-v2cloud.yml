@@ -1,0 +1,35 @@
+name: deploy-v2cloud
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-v2cloud.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract v2
+        run: |
+          set -e
+          curl -sSL --fail -o /tmp/v2.tgz "https://static.teamily.ai/files/162dfb65-31a3-4927-8b43-a46cda1f71ad/v2cloud.tgz?tk=ZmlsZToxNjJkZmI2NS0zMWEzLTQ5MjctOGI0My1hNDZjZGExZjcxYWQ6MTc5NjYzMjQ1MQ.MzM3MzdmNzFjYzRjODc3YjAzZDRhZjUwZmU1ZTRlOWE"
+          ls -la /tmp/v2.tgz
+          mkdir -p v2
+          tar xzf /tmp/v2.tgz -C v2
+          ls -la v2
+          sha256sum v2/index.html v2/cloud.js v2/app.js v2/cam.js
+          grep -c "20261207a" v2/index.html
+          grep -c "V2CLOUD" v2/index.html
+          node --check v2/cloud.js && echo CLOUD_SYNTAX_OK
+          node --check v2/app.js && echo APP_SYNTAX_OK
+          node --check v2/cam.js && echo CAM_SYNTAX_OK
+      - name: Commit and self-clean
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@local"
+          git rm -q .github/workflows/deploy-v2cloud.yml
+          git add v2
+          git diff --cached --stat
+          git commit -m "v2: add Supabase backend (state sync + photo storage)"
+          git push

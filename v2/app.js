@@ -1082,10 +1082,6 @@
       save(); render(); return;
     }
     if (act === "ppl-lock") {
-      if (!db.peopleLocked) {
-        if (!db.people.insp.length && !db.people.sup.length) { toast("請先輸入人員名單", "bad"); return; }
-        if (!confirm("鎖定後人員名單不可再增減，查驗紀錄只能從下拉選單挑選。確定鎖定？")) return;
-      }
       db.peopleLocked = !db.peopleLocked; save(); render();
       toast(db.peopleLocked ? "🔒 人員名單已鎖定（按「✏️ 編輯」可再修改）" : "✏️ 人員名單編輯中，可增減名單"); return;
     }
@@ -1103,10 +1099,6 @@
       save(); render(); return;
     }
     if (act === "zone-lock") {
-      if (!db.zonesLocked) {
-        if (!db.zones.length) { toast("請先設定料區名稱", "bad"); return; }
-        if (!confirm("鎖定後料區不可再增減，材料表只能從下拉選單挑選。確定鎖定？")) return;
-      }
       db.zonesLocked = !db.zonesLocked; save(); render();
       toast(db.zonesLocked ? "🔒 料區已鎖定（按「✏️ 編輯」可再修改）" : "✏️ 料區編輯中，可增減料區"); return;
     }

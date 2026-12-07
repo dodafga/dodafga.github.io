@@ -448,7 +448,7 @@ html.camopen #camModal.camwrap{display:flex!important}
       </div>
 
       <div class="sub2">
-        資料夾規則：<code>義力 / 施工照片 / 日期 /</code>　·　檔名規則：<code>日期_樁號_序號.png</code><br>
+        資料夾規則：<code>查驗助手 / 原版 / 日期 /</code>　·　檔名規則：<code>日期_樁號_序號.png</code><br>
         樁號不另建資料夾，直接寫在該張照片的說明（Drive 說明欄）裡。<br>
         樁號選單依「查驗記錄表」中該日期的查驗紀錄產生，只列出當日有查驗的樁號。<br>
         自動轉正：先用 OCR 找「工程名稱／檢查項目／檢查日期」的位置判斷方向；判不出來時會在縮圖上顯示「這樣對嗎？」並可按一下轉 180°。
@@ -720,7 +720,22 @@ html.camopen #camModal.camwrap{display:flex!important}
 <script src="../assets/orient-ocr.js"></script>
 <script src="../assets/orient-switch.js"></script>
 <script src="../assets/photo-edit.js"></script>
-<script src="../assets/gdrive-photo.js"></script>
+<script src="../assets/gdrive-photo.js?v=20261207a"></script>
+<script>
+/* 2026-12-07：查驗照片存檔路徑改為「查驗助手 / 原版 / 日期 /」
+   （原本是「義力 / 施工照片 / 日期 /」）
+   PARENT_ROOT = 查驗助手（以資料夾 ID 指定，避免同名資料夾誤判）
+   PHOTO_ROOT  = 原版（日期資料夾掛在它下面）                       */
+(function () {
+  try {
+    var P = window.GDrivePhoto;
+    if (!P) return;
+    if (P.setParentRoot) P.setParentRoot('查驗助手');
+    if (P.setPhotoRoot) P.setPhotoRoot('原版');
+    if (P.setParentId) P.setParentId('1Yo206w458erPjzUeerM5HKD0i4LudG3N');
+  } catch (e) { console.error('[photo-root]', e); }
+})();
+</script>
 <script src="../assets/drive-page.js"></script>
 <script src="../assets/batch-del.js"></script>
 <script src="../assets/zoomlock.js"></script>

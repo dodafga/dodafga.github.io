@@ -104,8 +104,8 @@
   function blankDB() {
     return {
       v: 5, activeId: null, page: "sheet", sheets: [],
-      people: { insp: [], sup: [] }, peopleLocked: false,
-      zones: [], zonesLocked: false,
+      people: { insp: [], sup: [] }, peopleLocked: true,
+      zones: [], zonesLocked: true,
       formSheetId: null, formRecordId: null,
       infoQuery: { mode: "date", kw: "", day: "", show: { rec: true, data: true, mat: true } },
       infoSel: null
@@ -120,9 +120,9 @@
       if (!d.people || typeof d.people !== "object") d.people = { insp: [], sup: [] };
       if (!Array.isArray(d.people.insp)) d.people.insp = [];
       if (!Array.isArray(d.people.sup)) d.people.sup = [];
-      if (typeof d.peopleLocked !== "boolean") d.peopleLocked = false;
+      if (typeof d.peopleLocked !== "boolean") d.peopleLocked = true;
       if (!Array.isArray(d.zones)) d.zones = [];
-      if (typeof d.zonesLocked !== "boolean") d.zonesLocked = false;
+      if (typeof d.zonesLocked !== "boolean") d.zonesLocked = true;
       if (d.page !== "forms" && d.page !== "info" && d.page !== "cam") d.page = "sheet";
       if (!d.infoQuery || typeof d.infoQuery !== "object") d.infoQuery = { mode: "date", kw: "", day: "", show: { rec: true, data: true, mat: true } };
       if (typeof d.infoQuery.day !== "string") d.infoQuery.day = "";
@@ -138,7 +138,7 @@
   function normSheet(s) {
     if (!s.id) s.id = uid();
     if (typeof s.title !== "string") s.title = "未命名查驗紀錄表";
-    if (typeof s.locked !== "boolean") s.locked = false;
+    if (typeof s.locked !== "boolean") s.locked = true;
     if (!Array.isArray(s.dataCols)) s.dataCols = [];
     if (!Array.isArray(s.mats)) s.mats = [];
     if (!Array.isArray(s.photos)) s.photos = [];
@@ -306,8 +306,8 @@
     h += '<input class="sheet-title" data-act="sheet-title" value="' + esc(sh.title) + '"' + (locked ? " readonly" : "") +
       ' placeholder="查驗紀錄表名稱（例：預壘樁 PR4）">';
     h += '<div class="hint">' + (locked
-      ? "已固定：表頭與欄位不可再改，只能填「實際量測值」、逐筆查驗紀錄與材料數量。"
-      : "設定中：可自由增減表頭與欄位，設定完成後按「🔒 固定」即可開始填寫。") + "</div>";
+      ? "已鎖定：表頭與欄位為固定內容，按「✏️ 編輯」才能修改。"
+      : "編輯中：可自由修改表頭、欄位與固定內容，再按一次「✏️ 編輯中」即回復鎖定。") + "</div>";
     h += "</div>";
     h += '<div class="badge">' + sh.dataCols.length + " 項查驗 · " + sh.mats.length + " 張材料表</div>";
     h += "</div>";
@@ -324,10 +324,10 @@
     /* 表頭 */
     h += '<div class="subcard"><div class="subcard-h">';
     h += '<div class="subcard-t">表頭</div>';
-    h += '<div class="opt-state' + (locked ? " locked" : "") + '">' + (locked ? "已固定" : "設定中") + "</div>";
+    h += '<div class="opt-state' + (locked ? " locked" : "") + '">' + (locked ? "🔒 鎖定中" : "✏️ 編輯中") + "</div>";
     h += '<div class="spacer"></div>';
-    h += '<button type="button" class="btn ' + (locked ? "ghost" : "primary") + ' sm" data-act="lock">' +
-      (locked ? "🔓 解除固定" : "🔒 固定") + "</button>";
+    h += '<button type="button" class="btn ' + (locked ? "primary" : "ghost") + ' sm" data-act="lock">' +
+      (locked ? "✏️ 編輯" : "✏️ 編輯中") + "</button>";
     h += "</div>";
 
     h += '<div class="hdr-layer"><div class="layer-tag">第一層 · 固定<span class="layer-sub">設定一次，固定後不再改</span></div>';
@@ -368,7 +368,7 @@
 
     /* 人員名單 */
     h += '<div class="hdr-layer people-layer"><div class="layer-tag">人員名單<span class="layer-sub">' +
-      (db.peopleLocked ? "已固定，只能從選單挑" : "先輸入名單，固定後變成下拉選單") + "</span></div>";
+      (db.peopleLocked ? "🔒 已鎖定，只能從選單挑" : "✏️ 編輯中，可增減名單") + "</span></div>";
     h += '<div class="people-grid">';
     ["insp", "sup"].forEach(function (kind) {
       var label = kind === "insp" ? "查驗人員" : "監造人員";
@@ -388,8 +388,8 @@
       h += "</div>";
     });
     h += "</div>";
-    h += '<div class="opt-add"><button type="button" class="btn ' + (db.peopleLocked ? "ghost" : "primary") + ' sm" data-act="ppl-lock">' +
-      (db.peopleLocked ? "🔓 解除固定人員名單" : "🔒 固定人員名單（變成下拉選單）") + "</button></div>";
+    h += '<div class="opt-add"><button type="button" class="btn ' + (db.peopleLocked ? "primary" : "ghost") + ' sm" data-act="ppl-lock">' +
+      (db.peopleLocked ? "✏️ 編輯" : "✏️ 編輯中") + "</button></div>";
     h += "</div></div>";
 
     /* 查驗資料表 */
@@ -433,7 +433,7 @@
     h += '<div class="subcard"><div class="subcard-h"><div class="subcard-t">材料管控表</div><div class="spacer"></div>' +
       '<div class="badge sm">' + sh.mats.length + " 張</div></div>";
     h += '<div class="zone-bar"><div class="zone-h">料區 <span class="layer-sub">' +
-      (db.zonesLocked ? "已固定，只能從選單挑" : "先設定料區名稱，固定後變成下拉選單") + "</span></div>";
+      (db.zonesLocked ? "🔒 已鎖定，只能從選單挑" : "✏️ 編輯中，可增減料區") + "</span></div>";
     h += '<div class="chips">';
     if (!db.zones.length) h += '<span class="muted-sm">尚無料區</span>';
     db.zones.forEach(function (z, i) {
@@ -445,8 +445,8 @@
       h += '<div class="opt-add tight"><input type="text" id="zoneName" placeholder="輸入料區名稱，例：A 料區">' +
         '<button type="button" class="btn sm" data-act="zone-add">＋ 加入料區</button></div>';
     }
-    h += '<div class="opt-add"><button type="button" class="btn ' + (db.zonesLocked ? "ghost" : "primary") + ' sm" data-act="zone-lock">' +
-      (db.zonesLocked ? "🔓 解除固定料區" : "🔒 固定料區（變成下拉選單）") + "</button></div>";
+    h += '<div class="opt-add"><button type="button" class="btn ' + (db.zonesLocked ? "primary" : "ghost") + ' sm" data-act="zone-lock">' +
+      (db.zonesLocked ? "✏️ 編輯" : "✏️ 編輯中") + "</button></div>";
     h += "</div>";
 
     if (!locked) {
@@ -1047,7 +1047,7 @@
       window.scrollTo({ top: 0, behavior: "smooth" }); return;
     }
     if (act === "sheet-new") {
-      var s = normSheet({ id: uid(), title: "新查驗紀錄表", locked: false, project: { name: "", item: "", contract: "" }, records: [], dataCols: [], mats: [], photos: [], dataVals: {} });
+      var s = normSheet({ id: uid(), title: "新查驗紀錄表", locked: true, project: { name: "", item: "", contract: "" }, records: [], dataCols: [], mats: [], photos: [], dataVals: {} });
       db.sheets.push(s); db.activeId = s.id; db.page = "sheet"; save(); render();
       toast("已建立新的查驗紀錄表"); return;
     }
@@ -1071,10 +1071,10 @@
     if (act === "ppl-lock") {
       if (!db.peopleLocked) {
         if (!db.people.insp.length && !db.people.sup.length) { toast("請先輸入人員名單", "bad"); return; }
-        if (!confirm("固定後人員名單不可再增減，查驗紀錄只能從下拉選單挑選。確定固定？")) return;
+        if (!confirm("鎖定後人員名單不可再增減，查驗紀錄只能從下拉選單挑選。確定鎖定？")) return;
       }
       db.peopleLocked = !db.peopleLocked; save(); render();
-      toast(db.peopleLocked ? "人員名單已固定，已變成下拉選單" : "已解除固定，可再修改名單"); return;
+      toast(db.peopleLocked ? "🔒 人員名單已鎖定（按「✏️ 編輯」可再修改）" : "✏️ 人員名單編輯中，可增減名單"); return;
     }
 
     /* 料區 */
@@ -1092,10 +1092,10 @@
     if (act === "zone-lock") {
       if (!db.zonesLocked) {
         if (!db.zones.length) { toast("請先設定料區名稱", "bad"); return; }
-        if (!confirm("固定後料區不可再增減，材料表只能從下拉選單挑選。確定固定？")) return;
+        if (!confirm("鎖定後料區不可再增減，材料表只能從下拉選單挑選。確定鎖定？")) return;
       }
       db.zonesLocked = !db.zonesLocked; save(); render();
-      toast(db.zonesLocked ? "料區已固定，已變成下拉選單" : "已解除固定，可再修改料區"); return;
+      toast(db.zonesLocked ? "🔒 料區已鎖定（按「✏️ 編輯」可再修改）" : "✏️ 料區編輯中，可增減料區"); return;
     }
 
     /* 查驗資訊 */
@@ -1126,7 +1126,7 @@
 
     if (act === "lock") {
       sh.locked = !sh.locked; save(); render();
-      toast(sh.locked ? "已固定，開始填寫實際量測值、查驗紀錄與材料數量" : "已解除固定，可再修改欄位"); return;
+      toast(sh.locked ? "🔒 已鎖定，固定內容不可修改（按「✏️ 編輯」可再改）" : "✏️ 編輯中，可修改表頭、欄位與固定內容（再按一次回復鎖定）"); return;
     }
     if (act === "rec-add") {
       sh.records.push({ id: uid(), date: todayISO(), insp: "", sup: "", no: "" });

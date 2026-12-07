@@ -608,7 +608,7 @@
     var gridBtn = fsEl.querySelector("#camFsGridBtn");
     var gridEl = fsEl.querySelector("#camFsGridEl");
     if (f) f.textContent = "📁 " + folderNo(sh);
-    if (dy) dy.textContent = dotDate(S.date) + " · 營建相片/" + folderNo(sh) + "/" + S.date + "/";
+    if (dy) dy.textContent = dotDate(S.date) + " · 查驗助手/V2/" + S.date + "/";
     if (cnt) cnt.textContent = String(S.staging.length);
     if (stampBtn) stampBtn.classList.toggle("on", !!S.stamp);
     if (gridBtn) gridBtn.classList.toggle("on", S.grid !== false);
@@ -938,7 +938,7 @@
         var name = no + "_" + date.replace(/-/g, "") + "_" + pad2(seq) + ".jpg";
         var rec = {
           id: uid(), sheetId: sh.id, sheetNo: no, date: date,
-          name: name, path: "營建相片/" + no + "/" + date + "/" + name,
+          name: name, path: "查驗助手/V2/" + date + "/" + name,
           dataUrl: r.dataUrl, w: r.w, h: r.h,
           stamped: !!it.stamp, rot: it.rot || 0, native: !!r.native,
           zoom: it.zoom || 1,
@@ -956,12 +956,21 @@
       A().render();
       toast("已歸檔 " + recs.length + " 張到「" + no + " / " + date + "」");
       /* 上傳雲端（背景進行，失敗不影響本機已歸檔的結果） */
-      if (window.V2CLOUD) {
+      /* ① Google Drive：查驗助手 / V2 / 日期 /（主要存檔路徑） */
+      var driveJob = window.V2DRIVE
+        ? window.V2DRIVE.uploadMany(recs).then(function (n) {
+            if (n > 0) toast("☁ 已上傳 " + n + " 張到 Google Drive（查驗助手/V2/" + date + "）");
+            else toast("⚠ Google Drive 未上傳，照片仍在本機", "bad");
+            return n;
+          }).catch(function () { return 0; })
+        : Promise.resolve(0);
+      /* ② Supabase Storage：跨裝置備援 */
+      driveJob.then(function () {
+        if (!window.V2CLOUD) return;
         window.V2CLOUD.uploadMany(recs).then(function (n) {
-          if (n > 0) toast("☁ 已上傳 " + n + " 張到雲端");
-          else toast("⚠ 雲端上傳未完成，照片仍在本機", "bad");
+          if (n > 0) toast("☁ 已同步 " + n + " 張到雲端資料庫");
         });
-      }
+      });
     }).catch(function (e) {
       S.busy = false;
       A().render();
@@ -1381,7 +1390,7 @@
         '</button>';
     });
     h += '</div>';
-    h += '<div class="cam-path">歸檔路徑：<b>營建相片</b> / <b>' + esc(folderNo(sh)) + '</b> / <b>' + esc(S.date) + '</b> /</div>';
+    h += '<div class="cam-path">歸檔路徑：<b>查驗助手</b> / <b>V2</b> / <b>' + esc(S.date) + '</b> /</div>';
     h += '</div>';
 
     /* ② 日期分類 */

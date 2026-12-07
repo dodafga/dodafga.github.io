@@ -1,0 +1,27 @@
+name: deploy-v2idx
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-v2idx.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract
+        run: |
+          set -e
+          curl -sSL --fail -o /tmp/v2.tgz "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/v2idx.tgz?tk=c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL3YyaWR4LnRnejoxNzk2NjM1OTM0.YWRiMzc1NDE2ZGFhMWI4YmVjZDQ0MmRiNmFjNTBjM2E"
+          tar xzf /tmp/v2.tgz -C .
+          grep -c "20261207b" v2/index.html
+      - name: Commit and self-clean
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@local"
+          git rm -q .github/workflows/deploy-v2idx.yml
+          git add v2/index.html
+          git diff --cached --stat
+          git commit -m "v2: bump asset version to 20261207b (cache bust)"
+          git push

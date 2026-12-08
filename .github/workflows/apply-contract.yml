@@ -1,0 +1,26 @@
+name: apply-contract
+on:
+  push:
+    paths:
+      - 'tools/patch_contract.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: python3 tools/patch_contract.py
+      - name: Verify syntax
+        run: |
+          node --check v2/app.js
+          node --check v2/tplgen.js
+      - name: Commit
+        run: |
+          git config user.name dodafga
+          git config user.email dodafga@users.noreply.github.com
+          git add v2
+          git diff --cached --quiet && echo "no change" || git commit -m "V2 查驗單: 契約項次/內容分欄、查驗位置、申請日期-1"
+          git push

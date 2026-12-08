@@ -1,0 +1,38 @@
+name: apply-campath
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-campath.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply patch
+        run: python3 tools/patch_campath.py
+
+      - name: Commit
+        run: |
+          git config user.name "v2-bot"
+          git config user.email "bot@local"
+          git add v2/cam.js
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "fix(v2): cam.js Drive 路徑順序改為 日期/樁號（與後端一致）"
+            git push
+          fi
+
+      - name: Self-remove workflow
+        run: |
+          git rm -f .github/workflows/apply-campath.yml tools/patch_campath.py || true
+          git commit -m "chore: remove one-shot workflow" || true
+          git push || true

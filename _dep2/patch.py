@@ -1,3 +1,4 @@
+# v2 quick-add patch (temporary, self-deleting)
 import base64, io, sys, os
 P='v2/app.js'
 s=open(P,encoding='utf-8').read()

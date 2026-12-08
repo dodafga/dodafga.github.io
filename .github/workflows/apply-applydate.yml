@@ -1,0 +1,27 @@
+name: apply-applydate
+on:
+  push:
+    paths:
+      - 'tools/patch_applydate.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: python3 tools/patch_applydate.py
+      - name: Commit
+        run: |
+          git config user.name "teamily-agent"
+          git config user.email "agent@teamily.ai"
+          git add v2/app.js v2/tplgen.js v2/index.html
+          git diff --cached --quiet && echo "no change" || git commit -m "V2 查驗單: 申請日期可手動指定（預設查驗日期-1）"
+          git push
+      - name: Self-remove workflow
+        run: |
+          git rm -q .github/workflows/apply-applydate.yml
+          git commit -m "chore: 移除一次性套用 workflow"
+          git push

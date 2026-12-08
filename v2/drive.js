@@ -282,12 +282,15 @@
     return postUpload(date, no, [item]).then(function (j) {
       var r0 = (j.results && j.results[0]) || null;
       if (r0 && r0.status === "success") {
+        var basePath = (j.folder && j.folder.path)
+          ? ("查驗助手/V2/" + j.folder.path)
+          : ("查驗助手/V2/" + date + "/" + no);
         return {
           ok: true,
           id: r0.fileId,
           name: r0.name,
           webViewLink: r0.webViewLink,
-          path: "查驗助手/V2/" + date + "/" + no + "/" + r0.name
+          path: basePath + "/" + r0.name
         };
       }
       return {
@@ -353,6 +356,10 @@
 
       return postUpload(date, no, items).then(function (j) {
         var rs = j.results || [];
+        // 後端會清洗樁號（空白→底線、非法字元→底線），顯示路徑要用後端回傳的實際資料夾
+        var basePath = (j.folder && j.folder.path)
+          ? ("查驗助手/V2/" + j.folder.path)
+          : ("查驗助手/V2/" + date + "/" + no);
         for (var k = 0; k < idxs.length; k++) {
           var r0 = rs[k];
           if (r0 && r0.status === "success") {
@@ -361,7 +368,7 @@
               id: r0.fileId,
               name: r0.name,
               webViewLink: r0.webViewLink,
-              path: "查驗助手/V2/" + date + "/" + no + "/" + r0.name
+              path: basePath + "/" + r0.name
             });
           } else {
             report(idxs[k], {

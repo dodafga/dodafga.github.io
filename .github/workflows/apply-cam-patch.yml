@@ -1,0 +1,28 @@
+name: apply-cam-patch
+on:
+  push:
+    paths:
+      - '.apply-cam/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: |
+          echo 'H4sIAArDF2sC/71WbU/bMBD+nl9xywdIRBfS9JV2ME0re9MGaGLsA0XITZziktqR4/Ai6H/fOWm7JK2gE9si9SV357vzPY/vzKaxkAokrUFyn9QgJuoqYiPDiGF/8eKc4K9l3ni7Ppk6k8S0jURrHUlJcKnonbIo90XA+HjfTFX4uosWxvHXARptb29D9twQCYFkN/SLGKH8lvFA3Dpn3uD757NDA+bP24rCSeNIkOAb4feWpD4myIXtqCvKrTDlvmKCg8VteFh60A8LUQgH4NqgBEmUZQ5Tr+3WYZi2gtAbpk3qEvzvjhpgwg5w/JhaGTZa+O01XPgoxDiiMNAZD9MwdLvDtN2hqN4jrY42Inso8Zqj3TNvN3MitJfsb0AU1S/Zwj3T7peyo1FCi3mRcjTQgTxSTDLz4w/TTr2NoTtes6O1foDajpcl5qG2TVqhWQNzRIJqSElVKjnwonRmOz5R/lWhkFjHhanbR4OldQ9OpJiyhCLkiYhuqOXafYTWMI4Of/4blGsVTH3B/VRKJNp9D7xaSSc4pjfG1JIe/N5NXKVFTowYtraQu0ooEiFH6qscKRa+Sb0g40jsBIJnqMLuXJC7KFLHc712tfazcs0r3JXVJHUFxTXWzpI6UemIaxseH8GtQUhYVFDo11zVX2E/ekD6a7t80f6+PgzVcmx0ONDV/zwds/x8rNnEwbot6HKFTCbqUEqsjWn2KwahkGBpK4ZqZDWDN1hBzeM0Uoku3/mF7USUj9UVand2VmPkJV2uOWcXOqdXRUGG0kMxk5KWSolpYCzMD0bYNq/7JV5UeVIBBzvEZuDoNqHFWb1KqO016ghIq9XRamuZ59schjrJVi2kPczTXkLULS7H9tPuNjdpRXN41zekOcrr0KTu0zhOchwnT+I42QTHSRXHyQLHLIeS/OUIPtPjM1wwbgkRfC9j8ZIhMFs3EsT1MzOBrmtQ02SsGxHV9aPOFBsvGdOsF5mLnXXydtDwkAhdQpoVQP94/uUF0YH/Ri2WU660+Q3mHTJIX2y4UMA4JL1sSSwZx82g4vLo+PTyw/GPo4GZe8NLlUPvmLLqeCXSt6YEXcYR8amF5jXA+VnDGWTEzq1kiua3KRyAqxeqeZCTd6fvPx0OcF/IdSuxbeMX8EQp6MMJAAA=' | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name "dodafga"
+          git config user.email "canon8741311@gmail.com"
+          git add v2/cam.js
+          git diff --cached --quiet && echo "NO_CHANGE" && exit 0
+          git commit -m "feat(v2): cam.js 上傳改為逐張狀態回報 + 並行控制"
+          git push
+      - name: Self remove
+        run: |
+          git rm -f .github/workflows/apply-cam-patch.yml .apply-cam/trigger.txt || true
+          git commit -m "chore: remove one-time cam patch workflow" || true
+          git push || true

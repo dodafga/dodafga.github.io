@@ -78,7 +78,8 @@
     var sup = (rec && rec.sup) || "";
     var visitDate = (rec && rec.date) || "";
     var dtw = fmtTwDate(visitDate);
-    var applyTw = fmtTwDateMinus1(visitDate);
+    var applyDate = (rec && rec.applyDate) || "";
+    var applyTw = applyDate ? fmtTwDate(applyDate) : fmtTwDateMinus1(visitDate);
 
     /* 該日全部查驗編號（依紀錄順序、去重） */
     var dayNos = [];

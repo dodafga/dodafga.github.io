@@ -370,12 +370,20 @@ async function ensureFolder(name: string, parentId: string): Promise<string> {
 /* ================= 上傳 ================= */
 function pad2(n: number) { return String(n).padStart(2, "0"); }
 
+/** 4 碼隨機碼（小寫英數），確保跨批次同秒上傳也不會撞名 */
+function rand4(): string {
+  const A = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let s = "";
+  for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)];
+  return s;
+}
+
 function buildFileName(date: string, pileNo: string, when: Date, dup: number): string {
   const hh = pad2(when.getHours());
   const mm = pad2(when.getMinutes());
   const ss = pad2(when.getSeconds());
   const suffix = dup > 0 ? "-" + (dup + 1) : "";
-  return `${date}_${pileNo}_${hh}${mm}${ss}${suffix}.jpg`;
+  return `${date}_${pileNo}_${hh}${mm}${ss}_${rand4()}${suffix}.jpg`;
 }
 
 async function uploadToFolder(

@@ -9,7 +9,8 @@
 // 降級順序：
 //   L1  exact_folder          精準路徑（表資料夾 → 編號資料夾）
 //   L1b legacy_date_folder    舊路徑相容（表/日期/編號、V2/日期/編號、日期/編號）
-//   L1c legacy_no_date        舊版扁平結構（不給日期時，掃 ROOT/V2 底下各日期夾）
+//   L1c legacy_no_date        舊版扁平結構（精準未命中時，掃 ROOT/V2 底下各日期夾）
+//   L1d other_date_same_sheet 同表、不限日期（日期差一天也能找到，標註請確認）
 //   L2  name_match            同表、放寬編號比對（PL3-7 對 PL_3-7）
 //   L3  other_sheet           跨表（僅 allowOtherSheets=true 時）
 //
@@ -396,34 +397,30 @@ Deno.serve(async (req) => {
       if (sheetFolderId) cacheSet(ckSheet, sheetFolderId);
     }
     if (!sheetFolderId) {
+      // 舊資料沒有「表資料夾」，不提早 return，繼續往下跑舊路徑相容（L1b / L1c / L2 / L3）
       log("search_no_sheet_folder", { sheetId, workItem, sheetKey, inspectionNo });
-      return json({
-        ok: true,
-        query: { sheetId, sheetKey, date, headerWorkItem: workItem, inspectionNo, rawNoTrim, allowOtherSheets },
-        folder: { sheetFolderId: "", targetFolderId: "", dateFolderId: "" },
-        results: [], levels: [{ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到這張表的資料夾" }],
-        message: `找不到表「${sheetKey}」的雲端資料夾，可能尚未上傳過照片。`,
-        ms: Date.now() - started,
-      });
+      levels.push({ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到這張表的資料夾，改查舊路徑" });
     }
 
     /* L1 精準路徑：表資料夾 → 編號資料夾（無日期層） */
-    const ckNo = sheetFolderId + "/" + inspectionNo;
-    targetFolderId = cacheGet(ckNo);
-    if (!targetFolderId) {
-      targetFolderId = await findFolderExact(inspectionNo, sheetFolderId);
+    if (sheetFolderId) {
+      const ckNo = sheetFolderId + "/" + inspectionNo;
+      targetFolderId = cacheGet(ckNo);
       if (!targetFolderId) {
-        const alt = inspectionNo.replace(/_/g, "");
-        if (alt && alt !== inspectionNo) targetFolderId = await findFolderExact(alt, sheetFolderId);
+        targetFolderId = await findFolderExact(inspectionNo, sheetFolderId);
+        if (!targetFolderId) {
+          const alt = inspectionNo.replace(/_/g, "");
+          if (alt && alt !== inspectionNo) targetFolderId = await findFolderExact(alt, sheetFolderId);
+        }
+        if (targetFolderId) cacheSet(ckNo, targetFolderId);
       }
-      if (targetFolderId) cacheSet(ckNo, targetFolderId);
-    }
-    if (targetFolderId) {
-      const imgs = await listImages(targetFolderId, maxPerLevel);
-      imgs.forEach((f) => push(f, "exact_folder", inspectionNo, ""));
-      levels.push({ level: "L1", matchedBy: "exact_folder", count: imgs.length });
-    } else {
-      levels.push({ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到編號資料夾" });
+      if (targetFolderId) {
+        const imgs = await listImages(targetFolderId, maxPerLevel);
+        imgs.forEach((f) => push(f, "exact_folder", inspectionNo, ""));
+        levels.push({ level: "L1", matchedBy: "exact_folder", count: imgs.length });
+      } else {
+        levels.push({ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到編號資料夾" });
+      }
     }
 
     /* L1b 舊路徑相容：
@@ -436,22 +433,24 @@ Deno.serve(async (req) => {
       const tried: any[] = [];
 
       /* (a) 表資料夾 → 日期 → 編號 */
-      const ckLegacyDate = sheetFolderId + "/" + date;
-      legacyDateFolderId = cacheGet(ckLegacyDate);
-      if (!legacyDateFolderId) {
-        legacyDateFolderId = await findFolderExact(date, sheetFolderId);
-        if (legacyDateFolderId) cacheSet(ckLegacyDate, legacyDateFolderId);
-      }
-      if (legacyDateFolderId) {
-        let legacyNoId = await findFolderExact(inspectionNo, legacyDateFolderId);
-        if (!legacyNoId) {
-          const alt = inspectionNo.replace(/_/g, "");
-          if (alt && alt !== inspectionNo) legacyNoId = await findFolderExact(alt, legacyDateFolderId);
+      if (sheetFolderId) {
+        const ckLegacyDate = sheetFolderId + "/" + date;
+        legacyDateFolderId = cacheGet(ckLegacyDate);
+        if (!legacyDateFolderId) {
+          legacyDateFolderId = await findFolderExact(date, sheetFolderId);
+          if (legacyDateFolderId) cacheSet(ckLegacyDate, legacyDateFolderId);
         }
-        if (legacyNoId) {
-          const imgs = await listImages(legacyNoId, maxPerLevel - results.length);
-          imgs.forEach((f) => { push(f, "legacy_date_folder", date, `舊路徑（表/日期/${date}/編號）`); n++; });
-          tried.push({ where: `表/${date}`, count: imgs.length });
+        if (legacyDateFolderId) {
+          let legacyNoId = await findFolderExact(inspectionNo, legacyDateFolderId);
+          if (!legacyNoId) {
+            const alt = inspectionNo.replace(/_/g, "");
+            if (alt && alt !== inspectionNo) legacyNoId = await findFolderExact(alt, legacyDateFolderId);
+          }
+          if (legacyNoId) {
+            const imgs = await listImages(legacyNoId, maxPerLevel - results.length);
+            imgs.forEach((f) => { push(f, "legacy_date_folder", date, `舊路徑（表/日期/${date}/編號）`); n++; });
+            tried.push({ where: `表/${date}`, count: imgs.length });
+          }
         }
       }
 
@@ -505,8 +504,8 @@ Deno.serve(async (req) => {
       levels.push({ level: "L1b", matchedBy: "legacy_date_folder", count: n, tried });
     }
 
-    /* L1c 舊版扁平結構（不給日期時也試）：ROOT/V2 → 所有日期子夾 → 比對編號 */
-    if (results.length < maxPerLevel && !date) {
+    /* L1c 舊版扁平結構（精準比對未命中時也試）：ROOT/V2 → 所有日期子夾 → 比對編號 */
+    if (results.length === 0) {
       let n = 0;
       const ckV2 = rootId + "/__V2__";
       let v2Id = cacheGet(ckV2);
@@ -533,8 +532,28 @@ Deno.serve(async (req) => {
       if (n || v2Id) levels.push({ level: "L1c", matchedBy: "legacy_no_date", count: n });
     }
 
+    /* L1d 同表、不限日期（規格第三層）：在表資料夾底下掃各子夾的編號子夾
+       因應「查驗日期與拍照日期差一天」的情況，命中時標註「日期不同，請確認」 */
+    if (results.length === 0 && sheetFolderId) {
+      let n = 0;
+      const subs = await listSubFolders(sheetFolderId, 60);
+      for (const d of subs) {
+        if (results.length >= maxPerLevel) break;
+        let noId = await findFolderExact(inspectionNo, d.id);
+        if (!noId) {
+          const alt = inspectionNo.replace(/_/g, "");
+          if (alt && alt !== inspectionNo) noId = await findFolderExact(alt, d.id);
+        }
+        if (noId) {
+          const imgs = await listImages(noId, maxPerLevel - results.length);
+          imgs.forEach((f) => { push(f, "other_date_same_sheet", d.name, `同表但日期為 ${d.name}，日期不同請確認`); n++; });
+        }
+      }
+      levels.push({ level: "L1d", matchedBy: "other_date_same_sheet", count: n });
+    }
+
     /* L2 同表、放寬編號比對（含舊日期子夾） */
-    if (results.length < maxPerLevel) {
+    if (results.length < maxPerLevel && sheetFolderId) {
       const all = await listImagesDeep(sheetFolderId, MAX_IMAGES);
       let n = 0;
       for (const f of all) {
@@ -542,7 +561,7 @@ Deno.serve(async (req) => {
         if (noToken && tokenOf(f.name).indexOf(noToken) >= 0) { push(f, "name_match", "", ""); n++; }
       }
       levels.push({ level: "L2", matchedBy: "name_match", count: n });
-    } else levels.push({ level: "L2", matchedBy: "name_match", count: 0, note: "已達上限，略過" });
+    } else levels.push({ level: "L2", matchedBy: "name_match", count: 0, note: sheetFolderId ? "已達上限，略過" : "無表資料夾" });
 
     /* L3 跨表（需明確開啟） */
     if (allowOtherSheets && results.length < maxPerLevel) {

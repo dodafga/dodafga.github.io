@@ -189,6 +189,8 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   function isRetryable(e) {
+    // 致命錯誤（invalid_grant / invalid_client / 權杖撤銷）：絕不重試
+    if (e && (e.fatal === true || e.code === "invalid_grant" || e.code === "invalid_client")) return false;
     var st = e && e.status;
     if (st === 429 || st === 500 || st === 502 || st === 503 || st === 504) return true;
     var m = e && e.message ? String(e.message) : "";

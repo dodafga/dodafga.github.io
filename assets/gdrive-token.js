@@ -27,10 +27,11 @@
   var PUBLISHABLE_KEY = "sb_publishable_QRBZ59wj7F4iTJTCraJzHQ_SvL8AbMv";
   var FN_URL = SUPABASE_URL + "/functions/v1/drive-token";
 
-  // access token 快取（記憶體）。提前 5 分鐘視為過期，避免邊界失敗。
-  var SKEW_MS = 5 * 60 * 1000;
+  // access token 快取（記憶體）。提前 90 秒視為過期，與伺服器端一致。
+  var SKEW_MS = 90 * 1000;
   var cached = null; // { access_token, expires_at, email, scope }
   var inflight = null; // 進行中的請求，避免同時打多發
+  var fatal = null;    // 致命錯誤（invalid_grant / invalid_client）：不再自動重試
 
   function now() {
     return Date.now();
@@ -87,6 +88,9 @@
           err.code = (j && j.code) || "TOKEN_FETCH_FAILED";
           err.hint = (j && j.hint) || "";
           err.status = r.status;
+          err.fatal = !!(j && j.fatal);
+          // 致命錯誤（invalid_grant / invalid_client）：記下來，不再自動重試
+          if (err.fatal) fatal = { code: err.code, hint: err.hint, at: now(), message: err.message };
           throw err;
         }
         var ttl = Number(j.expires_in || 3600) * 1000;
@@ -111,6 +115,14 @@
       cached = s;
       return Promise.resolve(s.access_token);
     }
+    // 已發生致命錯誤（權杖過期／撤銷／憑證不符）：直接回報，不再打伺服器
+    if (fatal) {
+      var fe = new Error(fatal.message || "Google 授權已失效，請重新授權");
+      fe.code = fatal.code;
+      fe.hint = fatal.hint;
+      fe.fatal = true;
+      return Promise.reject(fe);
+    }
     if (inflight) return inflight;
     inflight = fetchToken()
       .then(function (t) {
@@ -129,8 +141,16 @@
     cached = null;
     clearSession();
     inflight = null;
+    fatal = null;   // 使用者主動重試時清掉致命標記
     return getToken();
   }
+
+  /* 目前是否處於致命錯誤狀態（供 UI 顯示「請重新授權」） */
+  function fatalState() {
+    return fatal ? { code: fatal.code, hint: fatal.hint, at: fatal.at, message: fatal.message } : null;
+  }
+
+  function clearFatal() { fatal = null; }
 
   function hasToken() {
     return isValid(cached) || !!readSession();
@@ -159,6 +179,8 @@
     tokenExpiresAt: tokenExpiresAt,
     getEmail: getEmail,
     disconnect: disconnect,
+    fatalState: fatalState,
+    clearFatal: clearFatal,
     endpoint: FN_URL
   };
 })(typeof window !== "undefined" ? window : this);

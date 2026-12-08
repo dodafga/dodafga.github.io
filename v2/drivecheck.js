@@ -87,6 +87,7 @@
         '<div class="dc-bd"><div class="dc-list"></div><div class="dc-sum"></div>' +
           '<div class="dc-ft">' +
             '<button class="dc-btn pri dc-run" type="button">重新檢查</button>' +
+            '<button class="dc-btn dc-selftest" type="button">完整自檢（含上傳）</button>' +
             '<button class="dc-btn dc-reauth" type="button">重新授權</button>' +
             '<button class="dc-btn dc-cache" type="button">清除資料夾快取</button>' +
           '</div>' +
@@ -98,6 +99,7 @@
     var list = mask.querySelector(".dc-list");
     var sum = mask.querySelector(".dc-sum");
     var runBtn = mask.querySelector(".dc-run");
+    var selfBtn = mask.querySelector(".dc-selftest");
     var reBtn = mask.querySelector(".dc-reauth");
     var cacheBtn = mask.querySelector(".dc-cache");
 
@@ -147,6 +149,21 @@
         }
         render(rows, "檢查中…", true);
 
+        /* 2b. Token Manager 狀態（快取 / 提前刷新 / 併發鎖） */
+        var tm = j.tokenManager || {};
+        if (tm.skewSeconds) {
+          rows.push(row("Token 快取", true,
+            (tm.cachePresent ? "有效，剩 " + tm.cacheExpiresInSec + " 秒" : "目前無快取（下次呼叫會換發）") +
+            "；提前 " + tm.skewSeconds + " 秒刷新"));
+          rows.push(row("併發鎖", true,
+            "已啟用（single-flight）" + (tm.inflight ? "，目前有 1 個刷新進行中" : "") +
+            "；累計刷新 " + (tm.refreshCount || 0) + " 次"));
+          if (tm.lastError) {
+            rows.push(row("上次錯誤", false,
+              (tm.lastError.code || "") + "（" + (tm.lastError.hint || "") + "）"));
+          }
+        }
+
         /* 3. 換 access token（區分 invalid_client / invalid_grant） */
         return callFn("token");
       }).then(function (r) {
@@ -194,6 +211,34 @@
     }
 
     runBtn.addEventListener("click", run);
+
+    /* 完整自檢：伺服器端一次跑完 換發 → about.get → files.list → 建資料夾 → 上傳 → 清理 */
+    selfBtn.addEventListener("click", function () {
+      selfBtn.disabled = true;
+      runBtn.disabled = true;
+      list.innerHTML = row("完整自檢", null, "進行中…（會實際建立並刪除一個測試資料夾）");
+      sum.className = "dc-sum";
+      sum.textContent = "";
+
+      callFn("selftest").then(function (r) {
+        var j = r.json || {};
+        var rows = [];
+        (j.steps || []).forEach(function (s) {
+          rows.push(row(s.name, s.ok, s.detail));
+        });
+        if (!j.steps) {
+          rows.push(row("完整自檢", false, j.error || r.text || "無回應"));
+        }
+        render(rows, (j.ok ? "✅ " : "❌ ") + (j.summary || "自檢完成"), !!j.ok);
+        selfBtn.disabled = false;
+        runBtn.disabled = false;
+      }).catch(function (e) {
+        render([row("完整自檢", false, (e && e.message) || String(e))],
+          "❌ 自檢中斷，請確認網路連線後重試。", false);
+        selfBtn.disabled = false;
+        runBtn.disabled = false;
+      });
+    });
 
     reBtn.addEventListener("click", function () {
       reBtn.disabled = true;

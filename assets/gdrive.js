@@ -157,6 +157,7 @@
   function z(url, opt) {
     var n = 0;
     var r = !1 === (opt = opt || {}).retry ? 0 : g;
+    var refreshed = false;   /* 401 後只強制刷新一次，避免無限迴圈 */
     return J().then(function o(tok) {
       n++;
       var hdrs = {}, key;
@@ -164,6 +165,14 @@
       if (tok) hdrs.Authorization = "Bearer " + tok;
       return fetch(url, { method: opt.method || "GET", headers: hdrs, body: opt.body }).then(function (res) {
         if (401 === res.status) {
+          /* 401 補救：清快取 → 強制刷新一次 → 重試該次呼叫（最多 1 次） */
+          if (!refreshed && e.GDriveToken && e.GDriveToken.refresh) {
+            refreshed = true;
+            return e.GDriveToken.refresh().then(function (nt) { return o(nt); }).catch(function (re) {
+              if (re && re.fatal) throw re;   /* 致命錯誤（invalid_grant / invalid_client）不重試 */
+              var e401r = new Error("NEED_INTERACTIVE"); e401r.code = "NEED_INTERACTIVE"; e401r.status = 401; throw e401r;
+            });
+          }
           if (!opt.silent) { L(); x("expired", "\u6388\u6b0a\u5df2\u904e\u671f\uff0c\u8acb\u91cd\u65b0\u9023\u7dda"); }
           var e401 = new Error("\u6388\u6b0a\u5df2\u904e\u671f\uff0c\u8acb\u91cd\u65b0\u9023\u7dda");
           e401.code = "NEED_INTERACTIVE"; e401.status = 401; throw e401;

@@ -55,6 +55,15 @@
     return rocY(d.y) + "年" + d.m + "月" + d.d + "日";
   }
 
+  /* 前一日（申請日期 = 查驗日期 - 1） */
+  function fmtTwDateMinus1(iso) {
+    var d = parseDate(iso);
+    if (!d) return "";
+    var t = new Date(d.y, d.m - 1, d.d);
+    t.setDate(t.getDate() - 1);
+    return rocY(t.getFullYear()) + "年" + (t.getMonth() + 1) + "月" + t.getDate() + "日";
+  }
+
   /* ---------- 查驗單（F-24-15 請驗單，條列式） ---------- */
   async function buildInsp(sh, rec) {
     await ensureTpl();
@@ -63,20 +72,53 @@
 
     var proj = (sh.project && sh.project.name) || "";
     var item = (sh.project && sh.project.item) || "";
+    var contractNo = (sh.project && sh.project.contractNo) || "";
+    var contractText = (sh.project && sh.project.contractText) || "";
     var insp = (rec && rec.insp) || "";
     var sup = (rec && rec.sup) || "";
-    var dtw = fmtTwDate(rec && rec.date);
+    var visitDate = (rec && rec.date) || "";
+    var dtw = fmtTwDate(visitDate);
+    var applyTw = fmtTwDateMinus1(visitDate);
+
+    /* 該日全部查驗編號（依紀錄順序、去重） */
+    var dayNos = [];
+    (sh.records || []).forEach(function (r) {
+      if (!r || !r.date || r.date !== visitDate) return;
+      var no = String(r.no || "").trim();
+      if (no && dayNos.indexOf(no) < 0) dayNos.push(no);
+    });
+    if (!dayNos.length) {
+      var cur = String((rec && rec.no) || "").trim();
+      if (cur) dayNos.push(cur);
+    }
+    var locText = dayNos.join("、");
+
+    /* 施工項目及單元位置：（契約項次，內容 {換行} 編號1、編號2…） */
+    var head = [];
+    if (contractNo) head.push(contractNo);
+    if (contractText) head.push(contractText);
+    var itemsText = head.join("，");
+    if (locText) itemsText = itemsText ? itemsText + "\n" + locText : locText;
 
     /* 對應表：只換文字，格式（pPr/rPr）一律沿用範本 */
     var map = {
       "@@K:PROJECT@@": proj,        /* 一、工程名稱 */
-      "@@K:ITEMS@@": item,          /* 二、施工項目與單元位置 */
-      "@@K:DATETW@@": dtw,          /* 三、預定抽(查)驗日期 / 申請日期 */
-      "@@K:NO@@": (sh.project && sh.project.contract) || "",  /* 查驗位置＝表頭「對應契約」*/
-      "@@K:ITEM@@": item,           /* 查驗內容：只用工項文字，不帶入查驗資料表 */
+      "@@K:ITEMS@@": itemsText,     /* 二、施工項目與單元位置（項次，內容 / 編號1、編號2） */
+      "@@K:DATEVISIT@@": dtw,       /* 三、預定抽(查)驗日期 ＝ 紀錄日期 */
+      "@@K:DATEAPPLY@@": applyTw,   /* 申請日期 ＝ 紀錄日期 - 1 */
+      "@@K:NO@@": locText,          /* 查驗位置 ＝ 該日全部查驗編號 */
+      "@@K:ITEM@@": contractText,   /* 查驗內容 ＝ 表頭契約內容 */
       "@@K:INSP@@": insp,           /* 工地主任(負責人) */
       "@@K:SUP@@": sup              /* 監造單位 */
     };
+
+    /* 範本兩處 @@K:DATETW@@（查驗日期 / 申請日期）依出現順序拆成兩個鍵 */
+    var dseq = 0;
+    doc = doc.replace(/<w:t xml:space="preserve">@@K:DATETW@@<\/w:t>/g, function () {
+      var key = dseq === 0 ? "@@K:DATEVISIT@@" : "@@K:DATEAPPLY@@";
+      dseq++;
+      return '<w:t xml:space="preserve">' + key + "</w:t>";
+    });
 
     /* 佔位符所在 run：保留其 rPr，多行時以 <w:br/> 展成多個 run */
     doc = doc.replace(

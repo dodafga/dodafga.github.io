@@ -1,11 +1,18 @@
 // supabase/functions/cloud-photos/index.ts
 // 雲端抓圖查詢 API（後端代理，前端零憑證）
-//   POST {action:"search", sheetId, date, headerWorkItem, inspectionNo, allowOtherSheets?, maxPerLevel?}
+//   POST {action:"search", sheetId, headerWorkItem, inspectionNo, date?, allowOtherSheets?, maxPerLevel?}
 //   GET  ?action=image&fileId=xxx&size=thumb|full
-// 目錄：ROOT/{sheetId}_{headerWorkItem}/{YYYY-MM-DD}/{inspectionNo}/*.jpg
-// 降級：L1 exact_folder → L2 name_match(同表同日) → L3 other_date_same_sheet → L4 other_sheet(需明確開啟)
 //
-// 完整原始碼請見部署版本；此檔為 repo 留檔（與 Supabase 上 v4 一致）。
+// 目錄（兩層，已移除「日期」層）：
+//   ROOT/{sheetId}_{headerWorkItem}/{inspectionNo}/*.jpg
+//
+// 降級順序：
+//   L1  exact_folder          精準路徑（表資料夾 → 編號資料夾）
+//   L1b legacy_date_folder    舊路徑相容（表資料夾 → 日期資料夾 → 編號資料夾）
+//   L2  name_match            同表、放寬編號比對（PL3-7 對 PL_3-7）
+//   L3  other_sheet           跨表（僅 allowOtherSheets=true 時）
+//
+// 查驗日期已退回「純欄位」角色：抓圖不強制要求日期一致，僅作選填過濾。
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -14,7 +21,7 @@ const CORS = {
 };
 const SKEW_MS = 90_000, TIMEOUT_MS = 10_000, MAX_NET_RETRY = 2;
 const FOLDER_CACHE_TTL = 4 * 60 * 1000;
-const MAX_IMAGES = 300, MAX_DATE_SCAN = 12;
+const MAX_IMAGES = 300, MAX_LEGACY_SCAN = 12;
 const DEFAULT_ROOT_ID = "1Yo206w458erPjzUeerM5HKD0i4LudG3N";
 
 const json = (b: unknown, s = 200) =>
@@ -156,14 +163,21 @@ function normSeg(raw: string): string {
 const normSheetId = normSeg, normWorkItem = normSeg, normNo = normSeg;
 const tokenOf = (s: string) => String(s || "").toUpperCase().replace(/[^0-9A-Z\u4e00-\u9fff]/g, "");
 
+/** 表資料夾名稱：{sheetId}_{headerWorkItem}；工項為空時只用 sheetId */
+function sheetKeyOf(sheetId: string, workItem: string): string {
+  return workItem ? `${sheetId}_${workItem}` : sheetId;
+}
+/** 舊路徑的日期資料夾名稱（YYYY-MM-DD） */
+const isLegacyDateFolder = (n: string) => /^\d{4}-\d{2}-\d{2}$/.test(String(n || ""));
+
 function normDate(raw: string): string {
   const s = String(raw || "").trim();
   if (!s) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   const ok = (y: number, mo: number, d: number) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31;
-  let m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s);
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
   if (m && ok(+m[1], +m[2], +m[3])) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
-  m = /^(\d{2,3})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s);
+  m = /^(\d{2,3})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
   if (m && ok(+m[1] + 1911, +m[2], +m[3])) return `${+m[1] + 1911}-${pad(+m[2])}-${pad(+m[3])}`;
   m = /^(\d{4})(\d{2})(\d{2})$/.exec(s);
   if (m && ok(+m[1], +m[2], +m[3])) return `${m[1]}-${m[2]}-${m[3]}`;
@@ -329,17 +343,20 @@ Deno.serve(async (req) => {
   const maxPerLevel = Math.max(1, Math.min(200, Number(body.maxPerLevel || 100)));
 
   const sheetId = normSheetId(rawSheetId);
-  const date = normDate(rawDate);
   const workItem = normWorkItem(rawWorkItem);
   const inspectionNo = normNo(rawNo);
   const rawNoTrim = rawNo.replace(/\s+/g, "");
   const noToken = tokenOf(rawNo);
 
+  // 日期已改為「選填過濾」：有給才做舊路徑相容查詢，格式錯也不擋（僅忽略）
+  const dateRaw = normDate(rawDate);
+  const date = dateRaw && isValidDate(dateRaw) ? dateRaw : "";
+
   if (!sheetId) return json({ ok: false, error: "sheetId（表識別）不可為空", errorCode: "bad_sheet_id" }, 400);
-  if (!date || !isValidDate(date)) return json({ ok: false, error: `date 無法正規化為 YYYY-MM-DD（收到「${rawDate}」）`, errorCode: "bad_date" }, 400);
   if (!inspectionNo) return json({ ok: false, error: "inspectionNo（查驗編號）不可為空", errorCode: "bad_inspection_no" }, 400);
 
   const rootId = envOr("ROOT_FOLDER_ID", DEFAULT_ROOT_ID);
+  const sheetKey = sheetKeyOf(sheetId, workItem);
   const levels: any[] = [];
   const results: any[] = [];
   const seen = new Set<string>();
@@ -347,7 +364,7 @@ Deno.serve(async (req) => {
   const thumbBase = `${sbUrl}/functions/v1/cloud-photos?action=image&size=thumb&fileId=`;
   const fullBase = `${sbUrl}/functions/v1/cloud-photos?action=image&size=full&fileId=`;
 
-  function push(f: DriveFile, matchedBy: string, dateFolder: string, note: string) {
+  function push(f: DriveFile, matchedBy: string, folderName: string, note: string) {
     if (seen.has(f.id)) return;
     seen.add(f.id);
     results.push({
@@ -356,15 +373,14 @@ Deno.serve(async (req) => {
       viewUrl: fullBase + encodeURIComponent(f.id),
       webViewLink: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`,
       mimeType: f.mimeType || "", size: f.size || "", createdTime: f.createdTime || "",
-      dateFolder, note,
+      folderName, dateFolder: folderName, note,
     });
   }
 
-  let sheetFolderId = "", dateFolderId = "", targetFolderId = "";
+  let sheetFolderId = "", targetFolderId = "", legacyDateFolderId = "";
 
   try {
-    /* 找表資料夾 */
-    const sheetKey = `${sheetId}_${workItem}`;
+    /* 找表資料夾：{sheetId}_{headerWorkItem} */
     const ckSheet = rootId + "/" + sheetKey;
     sheetFolderId = cacheGet(ckSheet);
     if (!sheetFolderId) {
@@ -379,69 +395,73 @@ Deno.serve(async (req) => {
       if (sheetFolderId) cacheSet(ckSheet, sheetFolderId);
     }
     if (!sheetFolderId) {
-      log("search_no_sheet_folder", { sheetId, workItem, date, inspectionNo });
+      log("search_no_sheet_folder", { sheetId, workItem, sheetKey, inspectionNo });
       return json({
         ok: true,
-        query: { sheetId, date, headerWorkItem: workItem, inspectionNo, rawNoTrim, allowOtherSheets },
-        folder: { sheetFolderId: "", dateFolderId: "", targetFolderId: "" },
+        query: { sheetId, sheetKey, date, headerWorkItem: workItem, inspectionNo, rawNoTrim, allowOtherSheets },
+        folder: { sheetFolderId: "", targetFolderId: "", dateFolderId: "" },
         results: [], levels: [{ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到這張表的資料夾" }],
         message: `找不到表「${sheetKey}」的雲端資料夾，可能尚未上傳過照片。`,
         ms: Date.now() - started,
       });
     }
 
-    /* L1 精準路徑 */
-    const ckDate = sheetFolderId + "/" + date;
-    dateFolderId = cacheGet(ckDate);
-    if (!dateFolderId) { dateFolderId = await findFolderExact(date, sheetFolderId); if (dateFolderId) cacheSet(ckDate, dateFolderId); }
-
-    if (dateFolderId) {
-      const ckNo = dateFolderId + "/" + inspectionNo;
-      targetFolderId = cacheGet(ckNo);
+    /* L1 精準路徑：表資料夾 → 編號資料夾（無日期層） */
+    const ckNo = sheetFolderId + "/" + inspectionNo;
+    targetFolderId = cacheGet(ckNo);
+    if (!targetFolderId) {
+      targetFolderId = await findFolderExact(inspectionNo, sheetFolderId);
       if (!targetFolderId) {
-        targetFolderId = await findFolderExact(inspectionNo, dateFolderId);
-        if (!targetFolderId) {
-          const alt = inspectionNo.replace(/_/g, "");
-          if (alt && alt !== inspectionNo) targetFolderId = await findFolderExact(alt, dateFolderId);
-        }
-        if (targetFolderId) cacheSet(ckNo, targetFolderId);
+        const alt = inspectionNo.replace(/_/g, "");
+        if (alt && alt !== inspectionNo) targetFolderId = await findFolderExact(alt, sheetFolderId);
       }
-      if (targetFolderId) {
-        const imgs = await listImages(targetFolderId, maxPerLevel);
-        imgs.forEach((f) => push(f, "exact_folder", date, ""));
-        levels.push({ level: "L1", matchedBy: "exact_folder", count: imgs.length });
-      } else levels.push({ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到編號資料夾" });
-    } else levels.push({ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到日期資料夾" });
+      if (targetFolderId) cacheSet(ckNo, targetFolderId);
+    }
+    if (targetFolderId) {
+      const imgs = await listImages(targetFolderId, maxPerLevel);
+      imgs.forEach((f) => push(f, "exact_folder", inspectionNo, ""));
+      levels.push({ level: "L1", matchedBy: "exact_folder", count: imgs.length });
+    } else {
+      levels.push({ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到編號資料夾" });
+    }
 
-    /* L2 同表同日，檔名比對 */
-    if (results.length < maxPerLevel && dateFolderId) {
-      const all = await listImagesDeep(dateFolderId, MAX_IMAGES);
+    /* L1b 舊路徑相容：表資料夾 → 日期資料夾 → 編號資料夾（僅在給了日期時嘗試） */
+    if (results.length < maxPerLevel && date) {
+      const ckLegacyDate = sheetFolderId + "/" + date;
+      legacyDateFolderId = cacheGet(ckLegacyDate);
+      if (!legacyDateFolderId) {
+        legacyDateFolderId = await findFolderExact(date, sheetFolderId);
+        if (legacyDateFolderId) cacheSet(ckLegacyDate, legacyDateFolderId);
+      }
+      if (legacyDateFolderId) {
+        let legacyNoId = await findFolderExact(inspectionNo, legacyDateFolderId);
+        if (!legacyNoId) {
+          const alt = inspectionNo.replace(/_/g, "");
+          if (alt && alt !== inspectionNo) legacyNoId = await findFolderExact(alt, legacyDateFolderId);
+        }
+        let n = 0;
+        if (legacyNoId) {
+          const imgs = await listImages(legacyNoId, maxPerLevel - results.length);
+          imgs.forEach((f) => { push(f, "legacy_date_folder", date, `舊路徑（含日期層 ${date}）`); n++; });
+        }
+        levels.push({ level: "L1b", matchedBy: "legacy_date_folder", count: n });
+      } else {
+        levels.push({ level: "L1b", matchedBy: "legacy_date_folder", count: 0, note: "無舊日期資料夾" });
+      }
+    }
+
+    /* L2 同表、放寬編號比對（含舊日期子夾） */
+    if (results.length < maxPerLevel) {
+      const all = await listImagesDeep(sheetFolderId, MAX_IMAGES);
       let n = 0;
       for (const f of all) {
         if (results.length >= maxPerLevel) break;
-        if (noToken && tokenOf(f.name).indexOf(noToken) >= 0) { push(f, "name_match", date, ""); n++; }
+        if (noToken && tokenOf(f.name).indexOf(noToken) >= 0) { push(f, "name_match", "", ""); n++; }
       }
       levels.push({ level: "L2", matchedBy: "name_match", count: n });
-    } else if (results.length >= maxPerLevel) levels.push({ level: "L2", matchedBy: "name_match", count: 0, note: "已達上限，略過" });
+    } else levels.push({ level: "L2", matchedBy: "name_match", count: 0, note: "已達上限，略過" });
 
-    /* L3 同表不限日期 */
-    if (results.length < maxPerLevel) {
-      const dfs = await listSubFolders(sheetFolderId, 60);
-      const others = dfs.filter((d) => d.id !== dateFolderId).slice(0, MAX_DATE_SCAN);
-      let n = 0;
-      for (const d of others) {
-        if (results.length >= maxPerLevel) break;
-        let imgs: DriveFile[] = [];
-        try { imgs = await listImagesDeep(d.id, 200); } catch (_) { continue; }
-        for (const f of imgs) {
-          if (results.length >= maxPerLevel) break;
-          if (noToken && tokenOf(f.name).indexOf(noToken) >= 0) { push(f, "other_date_same_sheet", d.name, `日期不同（${d.name}），請確認`); n++; }
-        }
-      }
-      levels.push({ level: "L3", matchedBy: "other_date_same_sheet", count: n });
-    }
-
-    /* L4 跨表（需明確開啟） */
+    /* L3 跨表（需明確開啟） */
     if (allowOtherSheets && results.length < maxPerLevel) {
       const allSheets = await listSubFolders(rootId, 100);
       let n = 0;
@@ -455,15 +475,15 @@ Deno.serve(async (req) => {
           if (noToken && tokenOf(f.name).indexOf(noToken) >= 0) { push(f, "other_sheet", s.name, `來自其他表（${s.name}），請確認`); n++; }
         }
       }
-      levels.push({ level: "L4", matchedBy: "other_sheet", count: n });
+      levels.push({ level: "L3", matchedBy: "other_sheet", count: n });
     }
 
-    log("search_done", { sheetId, date, inspectionNo, total: results.length, levels: levels.map((l) => `${l.level}:${l.count}`).join(","), ms: Date.now() - started });
+    log("search_done", { sheetId, sheetKey, date, inspectionNo, total: results.length, levels: levels.map((l) => `${l.level}:${l.count}`).join(","), ms: Date.now() - started });
 
     return json({
       ok: true,
-      query: { sheetId, date, headerWorkItem: workItem, inspectionNo, rawNoTrim, allowOtherSheets },
-      folder: { sheetFolderId, dateFolderId, targetFolderId },
+      query: { sheetId, sheetKey, date, headerWorkItem: workItem, inspectionNo, rawNoTrim, allowOtherSheets },
+      folder: { sheetFolderId, targetFolderId, dateFolderId: legacyDateFolderId },
       results, levels,
       message: results.length ? "" : "查無照片",
       ms: Date.now() - started,
@@ -473,7 +493,7 @@ Deno.serve(async (req) => {
     log("search_failed", { code, status: e?.status || 0, message: String(e?.message || e) });
     return json({
       ok: false, error: String(e?.message || e), errorCode: code, fatal: !!e?.fatal,
-      query: { sheetId, date, headerWorkItem: workItem, inspectionNo, rawNoTrim },
+      query: { sheetId, sheetKey, date, headerWorkItem: workItem, inspectionNo, rawNoTrim },
       results: [], levels, ms: Date.now() - started,
     }, e?.fatal ? 401 : 502);
   }

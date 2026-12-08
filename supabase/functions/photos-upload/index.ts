@@ -474,6 +474,8 @@ Deno.serve(async (req) => {
 
   const rawDate = String(form.get("date") || "").trim();
   const rawPile = String(form.get("pileNo") || "").trim();
+  const rawSheetId = String(form.get("sheetId") || "").trim();
+  const rawWorkItem = String(form.get("headerWorkItem") || "").trim();
 
   if (!isValidDate(rawDate)) {
     return json({
@@ -600,20 +602,25 @@ Deno.serve(async (req) => {
     }, 502);
   }
 
-  /* ---------- Step 3：階層式資料夾（date → pileNo） ---------- */
+  /* ---------- Step 3：階層式資料夾（表 → 編號；已移除日期層） ---------- */
+  // 目錄：ROOT/{sheetId}_{headerWorkItem}/{inspectionNo}/*.jpg
+  // 日期不再當資料夾，只保留在檔名裡（方便辨識與排序）。
   const rootId = envOr("ROOT_FOLDER_ID", DEFAULT_ROOT_ID);
-  const order = envOr("FOLDER_ORDER", "date,pile"); // 可用 "pile,date" 還原舊版排列
 
-  let dateFolderId = "";
+  const sheetId = sanitizePileNo(rawSheetId);
+  const workItem = sanitizePileNo(rawWorkItem);
+  const sheetKey = workItem ? `${sheetId}_${workItem}` : sheetId;
+
+  let sheetFolderId = "";
   let pileFolderId = "";
   try {
-    if (order === "pile,date") {
-      const pileId = await ensureFolder(pileNo, rootId);
-      dateFolderId = await ensureFolder(rawDate, pileId);
-      pileFolderId = dateFolderId;
+    if (!sheetKey) {
+      // 沒有表識別時退回舊行為（日期 → 樁號），避免既有呼叫端中斷
+      sheetFolderId = await ensureFolder(rawDate, rootId);
+      pileFolderId = await ensureFolder(pileNo, sheetFolderId);
     } else {
-      dateFolderId = await ensureFolder(rawDate, rootId);
-      pileFolderId = await ensureFolder(pileNo, dateFolderId);
+      sheetFolderId = await ensureFolder(sheetKey, rootId);
+      pileFolderId = await ensureFolder(pileNo, sheetFolderId);
     }
   } catch (e: any) {
     const code = errCodeOf(e);
@@ -667,27 +674,25 @@ Deno.serve(async (req) => {
           name: up.name,
           webViewLink: up.webViewLink,
           folderId: folder,
-          dateFolderId,
+          sheetFolderId,
           pileFolderId: folder,
           retries: attempt,
         };
-        log("upload_ok", { date: rawDate, pileNo, folderId: folder, ms: Date.now() - started, retries: attempt });
+        log("upload_ok", { date: rawDate, pileNo, sheetKey, folderId: folder, ms: Date.now() - started, retries: attempt });
         return;
       } catch (e: any) {
         // 404：資料夾可能被刪除或移入垃圾桶 → 清快取、重新查建一次
         if (e && e.status === 404 && attempt === 0) {
-          log("upload_folder_404_recreate", { date: rawDate, pileNo });
-          cacheDel(rootId + "/" + rawDate);
-          cacheDel(dateFolderId + "/" + pileNo);
+          log("upload_folder_404_recreate", { date: rawDate, pileNo, sheetKey });
+          cacheDel(rootId + "/" + (sheetKey || rawDate));
+          cacheDel(sheetFolderId + "/" + pileNo);
           try {
-            if (order === "pile,date") {
-              const pileId = await ensureFolder(pileNo, rootId);
-              dateFolderId = await ensureFolder(rawDate, pileId);
-              folder = dateFolderId;
+            if (!sheetKey) {
+              sheetFolderId = await ensureFolder(rawDate, rootId);
             } else {
-              dateFolderId = await ensureFolder(rawDate, rootId);
-              folder = await ensureFolder(pileNo, dateFolderId);
+              sheetFolderId = await ensureFolder(sheetKey, rootId);
             }
+            folder = await ensureFolder(pileNo, sheetFolderId);
             pileFolderId = folder;
             attempt++;
             continue;
@@ -738,7 +743,7 @@ Deno.serve(async (req) => {
 
   const ok = error === 0;
   log("upload_done", {
-    date: rawDate, pileNo, total: files.length, success, error,
+    date: rawDate, pileNo, sheetKey, total: files.length, success, error,
     ms: Date.now() - started, folderId: pileFolderId,
   });
 
@@ -746,7 +751,12 @@ Deno.serve(async (req) => {
     ok,
     results,
     summary: { total: files.length, success, error },
-    folder: { dateFolderId, pileFolderId, path: `${rawDate}/${pileNo}` },
+    folder: {
+      sheetFolderId,
+      pileFolderId,
+      sheetKey,
+      path: `${sheetKey || rawDate}/${pileNo}`,
+    },
     ms: Date.now() - started,
   }, ok ? 200 : 207);
 });

@@ -946,7 +946,7 @@
         var rec = {
           id: uid(), sheetId: sh.id, sheetNo: no, recNo: recNo,
           recId: S.recId || "", date: date,
-          name: name, path: "查驗助手/V2/" + no + "/" + date + "/" + name,
+          name: name, path: "查驗助手/V2/" + date + "/" + no + "/" + name,
           dataUrl: r.dataUrl, w: r.w, h: r.h,
           stamped: !!it.stamp, rot: it.rot || 0, native: !!r.native,
           zoom: it.zoom || 1,
@@ -974,7 +974,7 @@
           }).then(function (r) {
             var ok = (r && r.ok) || 0, fail = (r && r.fail) || 0;
             if (ok > 0 && fail === 0) {
-              toast("☁ 已上傳 " + ok + " 張到 Google Drive（查驗助手/V2/" + no + "/" + date + "）");
+              toast("☁ 已上傳 " + ok + " 張到 Google Drive（查驗助手/V2/" + date + "/" + no + "）");
             } else if (ok > 0 && fail > 0) {
               var firstErr = "";
               for (var i = 0; i < (r.results || []).length; i++) {

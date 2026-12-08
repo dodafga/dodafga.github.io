@@ -1,1 +1,42 @@
-PLACEHOLDER_WF
+name: fix-v2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fix-v2.yml'
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore v2 from f7f5dfa
+        run: |
+          git checkout f7f5dfad3b8c6b33a61801544448ca09c55fe822 -- v2/
+          echo "restored v2 from f7f5dfa"
+          wc -c v2/app.js
+      - name: Apply 2026-12-08 changes
+        run: |
+          python3 tools/apply_v2_patch.py v2
+          node --check v2/app.js
+          node --check v2/cam.js
+          node --check v2/drive.js
+          echo "syntax OK"
+          wc -c v2/app.js v2/cam.js v2/drive.js v2/app.css
+      - name: Commit
+        run: |
+          git config user.name 'Teamily Agent'
+          git config user.email 'agent@teamily.ai'
+          git add v2/
+          git commit -m 'v2: 第二層每筆紀錄加📷拍照鍵(歸檔到該編號資料夾)、查驗紀錄表鎖定時可刪除、第一層鎖定時隱藏'
+          git push
+      - name: Cleanup workflow
+        if: always()
+        run: |
+          git pull --rebase || true
+          git rm -f .github/workflows/fix-v2.yml || true
+          git commit -m 'chore: remove one-off fix workflow' || true
+          git push || true

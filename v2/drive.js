@@ -100,9 +100,27 @@
     var done = 0;
     return arr.reduce(function (p, rec) {
       return p.then(function () {
-        return uploadOne(rec, folderNo).then(function (r) { if (r) done++; }).catch(function () {});
+        return uploadOne(rec, folderNo).then(function (r) {
+          if (r) { done++; rec.driveId = r.id; rec.driveName = r.name; rec.driveLink = r.webViewLink; }
+        }).catch(function () {});
       });
     }, Promise.resolve()).then(function () { return done; });
+  }
+
+  /* 軟刪除隔離：把 Drive 檔案移到「_已刪除暫存」資料夾，不永久刪除。
+     rec = { driveId, name }；找不到 driveId 時靜默略過。 */
+  var TRASH_FOLDER = "_已刪除暫存";
+  function trashFile(rec) {
+    var P = mod();
+    if (!P || !rec || !rec.driveId) return Promise.resolve(false);
+    return connect().then(function () {
+      return P.ensureNamedFolder(V2_FOLDER, APP_ROOT_ID).then(function (v2Id) {
+        return P.ensureNamedFolder(TRASH_FOLDER, v2Id).then(function (trashId) {
+          var body = { addParents: [trashId], name: "[DELETED]_" + (rec.name || "photo.jpg") };
+          return P.updateFile(rec.driveId, body).then(function () { return true; });
+        });
+      });
+    }).catch(function () { return false; });
   }
 
   global.V2DRIVE = {
@@ -110,6 +128,8 @@
     isReady: isReady,
     uploadOne: uploadOne,
     uploadMany: uploadMany,
+    trashFile: trashFile,
+    TRASH_FOLDER: TRASH_FOLDER,
     folder: V2_FOLDER,
     rootId: APP_ROOT_ID,
     pathLabel: "查驗助手 / " + V2_FOLDER

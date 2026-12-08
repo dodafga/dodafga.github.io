@@ -942,7 +942,7 @@
     var jobs = S.staging.map(function (it, i) {
       return renderFinal(it, date).then(function (r) {
         var seq = seqBase + i + 1;
-        var name = no + "_" + date.replace(/-/g, "") + "_" + pad2(seq) + ".jpg";
+        var _d=new Date();var _hh=pad2(_d.getHours())+pad2(_d.getMinutes())+pad2(_d.getSeconds());var _rnd=Math.random().toString(36).slice(2,6);var name = date.replace(/-/g, "") + "_" + _hh + "_" + _rnd + ".jpg";
         var rec = {
           id: uid(), sheetId: sh.id, sheetNo: no, recNo: recNo,
           recId: S.recId || "", date: date,
@@ -1578,7 +1578,10 @@
     if (act === "pdel") {
       var p2 = S.photos.filter(function (x) { return x.id === id; })[0];
       if (!p2) return;
-      if (!confirm("確定刪除「" + p2.name + "」？")) return;
+      if (!confirm("確定刪除「" + p2.name + "」？\n（雲端照片會移到「_已刪除暫存」，不會永久刪除）")) return;
+      if (window.V2DRIVE && window.V2DRIVE.trashFile && p2.driveId) {
+        window.V2DRIVE.trashFile({ driveId: p2.driveId, name: p2.name }).catch(function () {});
+      }
       dbDel(id).then(function () {
         S.photos = S.photos.filter(function (x) { return x.id !== id; });
         A().render(); toast("已刪除");

@@ -275,7 +275,7 @@ const ILLEGAL = /[\/\\:*?"<>|]/g;
 
 function sanitizePileNo(raw: string): string {
   let s = String(raw || "").trim();
-  s = s.replace(/\s+/g, " ");          // 空白正規化
+  s = s.replace(/\s+/g, "_");          // 空白正規化為底線（避免檔名／路徑含空白）
   s = s.replace(ILLEGAL, "_");         // 路徑／檔名非法字元
   s = s.replace(/_+/g, "_");           // 連續底線收斂
   s = s.replace(/^[._]+|[._]+$/g, ""); // 去頭尾

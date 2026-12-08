@@ -8,7 +8,8 @@
 //
 // 降級順序：
 //   L1  exact_folder          精準路徑（表資料夾 → 編號資料夾）
-//   L1b legacy_date_folder    舊路徑相容（表資料夾 → 日期資料夾 → 編號資料夾）
+//   L1b legacy_date_folder    舊路徑相容（表/日期/編號、V2/日期/編號、日期/編號）
+//   L1c legacy_no_date        舊版扁平結構（不給日期時，掃 ROOT/V2 底下各日期夾）
 //   L2  name_match            同表、放寬編號比對（PL3-7 對 PL_3-7）
 //   L3  other_sheet           跨表（僅 allowOtherSheets=true 時）
 //
@@ -425,8 +426,16 @@ Deno.serve(async (req) => {
       levels.push({ level: "L1", matchedBy: "exact_folder", count: 0, note: "找不到編號資料夾" });
     }
 
-    /* L1b 舊路徑相容：表資料夾 → 日期資料夾 → 編號資料夾（僅在給了日期時嘗試） */
+    /* L1b 舊路徑相容：
+       (a) 表資料夾 → 日期資料夾 → 編號資料夾
+       (b) 舊版結構 ROOT/V2/<日期>/<編號>（drive.js V2_FOLDER）
+       (c) 最原始結構 ROOT/<日期>/<編號>
+       只在有給日期時嘗試，找不到就跳過。 */
     if (results.length < maxPerLevel && date) {
+      let n = 0;
+      const tried: any[] = [];
+
+      /* (a) 表資料夾 → 日期 → 編號 */
       const ckLegacyDate = sheetFolderId + "/" + date;
       legacyDateFolderId = cacheGet(ckLegacyDate);
       if (!legacyDateFolderId) {
@@ -439,15 +448,89 @@ Deno.serve(async (req) => {
           const alt = inspectionNo.replace(/_/g, "");
           if (alt && alt !== inspectionNo) legacyNoId = await findFolderExact(alt, legacyDateFolderId);
         }
-        let n = 0;
         if (legacyNoId) {
           const imgs = await listImages(legacyNoId, maxPerLevel - results.length);
-          imgs.forEach((f) => { push(f, "legacy_date_folder", date, `舊路徑（含日期層 ${date}）`); n++; });
+          imgs.forEach((f) => { push(f, "legacy_date_folder", date, `舊路徑（表/日期/${date}/編號）`); n++; });
+          tried.push({ where: `表/${date}`, count: imgs.length });
         }
-        levels.push({ level: "L1b", matchedBy: "legacy_date_folder", count: n });
-      } else {
-        levels.push({ level: "L1b", matchedBy: "legacy_date_folder", count: 0, note: "無舊日期資料夾" });
       }
+
+      /* (b) ROOT/V2/<日期>/<編號> */
+      if (results.length < maxPerLevel && n === 0) {
+        const ckV2 = rootId + "/__V2__";
+        let v2Id = cacheGet(ckV2);
+        if (!v2Id) {
+          v2Id = await findFolderExact("V2", rootId);
+          if (v2Id) cacheSet(ckV2, v2Id);
+        }
+        if (v2Id) {
+          const dupId = await findFolderExact(date, v2Id);
+          if (dupId) {
+            let noId = await findFolderExact(inspectionNo, dupId);
+            if (!noId) {
+              const alt = inspectionNo.replace(/_/g, "");
+              if (alt && alt !== inspectionNo) noId = await findFolderExact(alt, dupId);
+            }
+            if (noId) {
+              const imgs = await listImages(noId, maxPerLevel - results.length);
+              imgs.forEach((f) => { push(f, "legacy_flat_date", date, `舊版結構（V2/日期/${date}/編號）`); n++; });
+              tried.push({ where: `V2/${date}`, count: imgs.length });
+            }
+          }
+        }
+      }
+
+      /* (c) ROOT/<日期>/<編號>（最原始結構） */
+      if (results.length < maxPerLevel && n === 0) {
+        const ckFlat = rootId + "/" + date;
+        let flatId = cacheGet(ckFlat);
+        if (!flatId) {
+          flatId = await findFolderExact(date, rootId);
+          if (flatId) cacheSet(ckFlat, flatId);
+        }
+        if (flatId) {
+          let noId = await findFolderExact(inspectionNo, flatId);
+          if (!noId) {
+            const alt = inspectionNo.replace(/_/g, "");
+            if (alt && alt !== inspectionNo) noId = await findFolderExact(alt, flatId);
+          }
+          if (noId) {
+            const imgs = await listImages(noId, maxPerLevel - results.length);
+            imgs.forEach((f) => { push(f, "legacy_flat_date", date, `最原始結構（日期/${date}/編號）`); n++; });
+            tried.push({ where: date, count: imgs.length });
+          }
+        }
+      }
+
+      levels.push({ level: "L1b", matchedBy: "legacy_date_folder", count: n, tried });
+    }
+
+    /* L1c 舊版扁平結構（不給日期時也試）：ROOT/V2 → 所有日期子夾 → 比對編號 */
+    if (results.length < maxPerLevel && !date) {
+      let n = 0;
+      const ckV2 = rootId + "/__V2__";
+      let v2Id = cacheGet(ckV2);
+      if (!v2Id) {
+        v2Id = await findFolderExact("V2", rootId);
+        if (v2Id) cacheSet(ckV2, v2Id);
+      }
+      if (v2Id) {
+        const dayFolders = await listSubFolders(v2Id, 60);
+        for (const d of dayFolders) {
+          if (results.length >= maxPerLevel) break;
+          if (!isLegacyDateFolder(d.name)) continue;
+          let noId = await findFolderExact(inspectionNo, d.id);
+          if (!noId) {
+            const alt = inspectionNo.replace(/_/g, "");
+            if (alt && alt !== inspectionNo) noId = await findFolderExact(alt, d.id);
+          }
+          if (noId) {
+            const imgs = await listImages(noId, maxPerLevel - results.length);
+            imgs.forEach((f) => { push(f, "legacy_date_folder", d.name, `舊版結構（V2/${d.name}/編號），日期不同請確認`); n++; });
+          }
+        }
+      }
+      if (n || v2Id) levels.push({ level: "L1c", matchedBy: "legacy_no_date", count: n });
     }
 
     /* L2 同表、放寬編號比對（含舊日期子夾） */

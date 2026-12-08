@@ -615,8 +615,9 @@ Deno.serve(async (req) => {
   let pileFolderId = "";
   try {
     if (!sheetKey) {
-      // 沒有表識別時退回舊行為（日期 → 樁號），避免既有呼叫端中斷
-      sheetFolderId = await ensureFolder(rawDate, rootId);
+      // 沒有表識別時退回舊版結構 ROOT/V2/<日期>/<樁號>（與 drive.js V2_FOLDER 一致）
+      const v2Root = await ensureFolder("V2", rootId);
+      sheetFolderId = await ensureFolder(rawDate, v2Root);
       pileFolderId = await ensureFolder(pileNo, sheetFolderId);
     } else {
       sheetFolderId = await ensureFolder(sheetKey, rootId);
@@ -688,7 +689,8 @@ Deno.serve(async (req) => {
           cacheDel(sheetFolderId + "/" + pileNo);
           try {
             if (!sheetKey) {
-              sheetFolderId = await ensureFolder(rawDate, rootId);
+              const v2Root = await ensureFolder("V2", rootId);
+              sheetFolderId = await ensureFolder(rawDate, v2Root);
             } else {
               sheetFolderId = await ensureFolder(sheetKey, rootId);
             }
@@ -755,7 +757,7 @@ Deno.serve(async (req) => {
       sheetFolderId,
       pileFolderId,
       sheetKey,
-      path: `${sheetKey || rawDate}/${pileNo}`,
+      path: `${sheetKey || "V2/" + rawDate}/${pileNo}`,
     },
     ms: Date.now() - started,
   }, ok ? 200 : 207);

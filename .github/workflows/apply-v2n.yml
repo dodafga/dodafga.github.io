@@ -1,0 +1,49 @@
+name: apply-v2n
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-v2n.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract
+        run: |
+          set -e
+          curl -sSL --fail -o /tmp/v2n.tgz "https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/v2n/v2n.tgz?tk=c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL3YybjoxNzk2NzU2MDQ3.YjQ5MTNlZTE3MGI0NTcxNTQ4NTM4MTdkODI4ZTAyODU"
+          ls -la /tmp/v2n.tgz
+          sha256sum /tmp/v2n.tgz
+          tar xzf /tmp/v2n.tgz -C .
+          echo "--- extracted ---"
+          ls -la v2/cloudpick.js v2/drive.js v2/cam.js v2/index.html
+          ls -la supabase/functions/cloud-photos/index.ts supabase/functions/photos-upload/index.ts
+      - name: Verify
+        run: |
+          set -e
+          node --check v2/cloudpick.js
+          node --check v2/drive.js
+          node --check v2/cam.js
+          echo "--- version ---"
+          grep -o '20261209[a-z]' v2/index.html | sort -u
+          echo "--- cloud-photos ---"
+          grep -c 'legacy_date_folder' supabase/functions/cloud-photos/index.ts
+          grep -c 'sheetKeyOf' supabase/functions/cloud-photos/index.ts
+          echo "--- photos-upload ---"
+          grep -c 'sheetKey' supabase/functions/photos-upload/index.ts
+          echo "--- cloudpick ---"
+          grep -c '選填過濾' v2/cloudpick.js
+          echo "--- cam ---"
+          grep -c 'sheetKeyOf' v2/cam.js
+      - name: Commit and self-clean
+        run: |
+          set -e
+          git config user.name "canon8741311"
+          git config user.email "canon8741311@users.noreply.github.com"
+          git rm -q .github/workflows/apply-v2n.yml
+          git add v2 supabase
+          git diff --cached --stat
+          git commit -m "feat(v2): 雲端抓圖/上傳移除日期層，改為 表(sheetId_工項)/查驗編號 兩層"
+          git push

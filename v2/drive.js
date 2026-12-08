@@ -1,17 +1,29 @@
-/* v2/drive.js — V2 的 Google Drive 存檔層（2026-12-08 強化版）
+/* v2/drive.js — V2 的 Google Drive 存檔層（2026-12-08 後端 API 版）
  * ------------------------------------------------------------------
- * 路徑規則：
- *   查驗助手 / V2 / <紀錄表編號> / <日期 YYYY-MM-DD> / <檔名>.jpg
+ * 架構改變（對應「照片上傳 API 與後端流程」規格）：
+ *   前端不再直接呼叫 Google Drive API 上傳照片，
+ *   改為把檔案 POST 到後端 Edge Function `photos-upload`：
  *
- * 本次強化（對應「Google Drive 串接四項檢查」）：
- *   ① 資料夾防重複建立：先 files.list 依 name + parents + mimeType 查詢，
- *      查不到才建立；查到的 folderId 快取在記憶體 + localStorage。
- *   ② 批次上傳控制並行數（預設 2），429 / 5xx 走指數退避重試，
- *      每張照片的成功／失敗狀態獨立回傳。
- *   ③ 憑證全部留在伺服器端（Supabase Edge Function），前端零憑證。
- *   ④ 錯誤訊息一律轉成看得懂的中文，並帶 hint 供 UI 判斷。
+ *     POST {SUPABASE_URL}/functions/v1/photos-upload
+ *     multipart/form-data
+ *       date      YYYY-MM-DD
+ *       pileNo    樁號（後端會清洗非法字元）
+ *       files[]   影像檔
+ *       clientFileIdsJson  ["id1","id2",...]（逐筆對應）
  *
- * 依賴：assets/gdrive.js、assets/gdrive-token.js、assets/gdrive-photo.js
+ *   後端負責：驗證 → 換 token → 查建資料夾（date → pileNo）→ 上傳 → 逐筆回報
+ *   前端只負責：收集資料、顯示進度、把成功／失敗狀態寫回紀錄。
+ *
+ *   憑證（CLIENT_SECRET / REFRESH_TOKEN）永遠不進瀏覽器。
+ *
+ * 保留的公開介面（cam.js 不需改動）：
+ *   V2DRIVE.uploadMany(recs, folderNo, opts)
+ *   V2DRIVE.uploadOne(rec, folderNo)
+ *   V2DRIVE.trashFile(rec)
+ *   V2DRIVE.diagnose()
+ *   V2DRIVE.ensureFolder(name, parentId)   ← 仍走前端 Drive（僅診斷用）
+ *   V2DRIVE.clearFolderCache()
+ *   V2DRIVE.friendly(e)
  * ------------------------------------------------------------------ */
 (function (global) {
   "use strict";
@@ -19,16 +31,21 @@
   var APP_ROOT_ID = "1Yo206w458erPjzUeerM5HKD0i4LudG3N"; // 查驗助手
   var V2_FOLDER = "V2";
   var TRASH_FOLDER = "_已刪除暫存";
+
+  var SUPABASE_URL = "https://ohwrzcrmdmqnxbxjfuus.supabase.co";
+  var PUBLISHABLE_KEY = "sb_publishable_QRBZ59wj7F4iTJTCraJzHQ_SvL8AbMv";
+  var UPLOAD_URL = SUPABASE_URL + "/functions/v1/photos-upload";
+
   var PHOTO = null;
   var ready = false;
   var connecting = null;
 
   /* ---------- 並行與重試參數 ---------- */
-  var CONCURRENCY = 2;          // 一次最多 2 張（手機記憶體友善）
-  var MAX_RETRY = 4;            // 429 / 5xx 最多重試 4 次
-  var BASE_DELAY = 700;         // 指數退避基準 700ms → 0.7/1.4/2.8/5.6s
+  var CONCURRENCY = 2;          // 一次最多 2 張
+  var MAX_RETRY = 3;            // 429 / 5xx / 網路 最多重試 3 次
+  var BASE_DELAY = 700;         // 指數退避基準 700ms
 
-  /* ---------- 資料夾 ID 快取 ---------- */
+  /* ---------- 資料夾 ID 快取（僅前端 Drive 診斷用） ---------- */
   var FOLDER_CACHE_KEY = "v2-drive-folders-v1";
   var folderMem = null;
 
@@ -100,7 +117,7 @@
     if (hint === "refresh_token_revoked" || /revoked|已撤銷/i.test(m)) {
       return { zh: "Refresh Token 已被撤銷：可能有人在 Google 帳號安全性頁面移除了本應用程式的存取權。請按「重新授權」。", hint: "refresh_token_revoked" };
     }
-    if (hint === "invalid_grant_generic" || /invalid_grant/i.test(m)) {
+    if (hint === "invalid_grant_generic" || hint === "invalid_grant" || /invalid_grant/i.test(m)) {
       return { zh: "Refresh Token 無效：可能已撤銷、或在多處同時刷新、或伺服器時間偏差過大。請按「重新授權」。", hint: "invalid_grant" };
     }
     if (hint === "client_secret_mismatch" || /invalid_client.*secret|client secret is invalid/i.test(m)) {
@@ -115,6 +132,12 @@
     if (hint === "rate_limit" || /rate limit|429|too many/i.test(m)) {
       return { zh: "Google 請求過於頻繁（速率限制）：系統已自動重試，若持續失敗請稍候再試。", hint: "rate_limit" };
     }
+    if (hint === "bad_date") return { zh: m, hint: "bad_date" };
+    if (hint === "bad_pile_no") return { zh: m, hint: "bad_pile_no" };
+    if (hint === "bad_mime") return { zh: m, hint: "bad_mime" };
+    if (hint === "file_too_large") return { zh: m, hint: "file_too_large" };
+    if (hint === "too_many_files") return { zh: m, hint: "too_many_files" };
+    if (hint === "no_file") return { zh: m, hint: "no_file" };
     if (/storageQuota|quota/i.test(m)) {
       return { zh: "Google Drive 空間不足，請清理後再試。", hint: "quota" };
     }
@@ -148,7 +171,7 @@
     return err;
   }
 
-  /* ---------- 連線 ---------- */
+  /* ---------- 連線（僅前端 Drive 診斷用） ---------- */
   function connect() {
     if (connecting) return connecting;
     if (!configure()) return Promise.reject(wrapErr(new Error("Drive 模組未載入")));
@@ -164,7 +187,7 @@
 
   function isReady() { return ready; }
 
-  /* ---------- 資料夾：先查再建（防重複） ---------- */
+  /* ---------- 資料夾：先查再建（僅前端 Drive 診斷用） ---------- */
   function ensureFolder(name, parentId) {
     var P = mod();
     if (!P || !P.ensureNamedFolder) return Promise.reject(wrapErr(new Error("Drive 模組未載入")));
@@ -189,91 +212,189 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   function isRetryable(e) {
-    // 致命錯誤（invalid_grant / invalid_client / 權杖撤銷）：絕不重試
     if (e && (e.fatal === true || e.code === "invalid_grant" || e.code === "invalid_client")) return false;
     var st = e && e.status;
     if (st === 429 || st === 500 || st === 502 || st === 503 || st === 504) return true;
     var m = e && e.message ? String(e.message) : "";
-    return /429|rate limit|too many|Failed to fetch|NetworkError|network error/i.test(m);
+    return /429|rate limit|too many|Failed to fetch|NetworkError|network error|timeout/i.test(m);
   }
 
-  /* ---------- 上傳一張（含指數退避重試） ---------- */
-  function uploadOne(rec, folderNo, attempt) {
-    var P = mod();
-    if (!P || !rec || !rec.dataUrl) return Promise.resolve({ ok: false, skipped: true, reason: "沒有照片內容" });
-    var n = attempt || 0;
-    var no = String(folderNo || rec.sheetNo || "").trim();
-    var date = rec.date || "";
+  /* ---------- 呼叫後端上傳 API ---------- */
+  function postUpload(date, pileNo, items) {
+    var form = new FormData();
+    form.append("date", date);
+    form.append("pileNo", pileNo);
 
-    return connect().then(function () {
-      return ensureFolder(V2_FOLDER, APP_ROOT_ID).then(function (v2Id) {
-        var p = no ? ensureFolder(no, v2Id) : Promise.resolve(v2Id);
-        return p.then(function (noId) {
-          return ensureFolder(date || "_no-date", noId).then(function (dayId) {
-            var meta = { name: rec.name || (rec.id + ".jpg"), parents: [dayId] };
-            var form = new FormData();
-            form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
-            form.append("file", dataUrlToBlob(rec.dataUrl), meta.name);
-            return P.uploadMultipart(form, "id,name,webViewLink,size").then(function (j) {
-              return {
-                ok: true,
-                id: j.id,
-                name: j.name,
-                webViewLink: j.webViewLink || ("https://drive.google.com/file/d/" + j.id + "/view"),
-                path: "查驗助手/V2/" + (no ? no + "/" : "") + date + "/" + j.name
-              };
-            });
-          });
-        });
+    var ids = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var blob = dataUrlToBlob(it.dataUrl);
+      var fname = it.name || ("photo_" + i + ".jpg");
+      form.append("files", blob, fname);
+      ids.push(String(it.clientFileId || it.id || fname));
+    }
+    form.append("clientFileIdsJson", JSON.stringify(ids));
+
+    return fetch(UPLOAD_URL, {
+      method: "POST",
+      headers: {
+        "apikey": PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + PUBLISHABLE_KEY
+      },
+      body: form
+    }).then(function (r) {
+      return r.text().then(function (txt) {
+        var j = null;
+        try { j = JSON.parse(txt); } catch (e) { j = null; }
+        if (!j) {
+          var err = new Error("後端回應無法解析（HTTP " + r.status + "）：" + String(txt).slice(0, 200));
+          err.status = r.status;
+          throw err;
+        }
+        if (!r.ok && !j.results) {
+          var e2 = new Error(j.error || ("HTTP " + r.status));
+          e2.status = r.status;
+          e2.code = j.errorCode || "";
+          e2.hint = j.errorCode || "";
+          e2.fatal = !!j.fatal;
+          throw e2;
+        }
+        return j;
       });
-    }).catch(function (e) {
-      if (n < MAX_RETRY && isRetryable(e)) {
-        var wait = BASE_DELAY * Math.pow(2, n) + Math.floor(Math.random() * 300);
-        return sleep(wait).then(function () { return uploadOne(rec, folderNo, n + 1); });
-      }
-      var w = wrapErr(e);
-      return { ok: false, error: w.message, hint: w.hint, retries: n };
     });
   }
 
-  /* ---------- 批次上傳：控制並行數，逐筆回報狀態 ---------- */
+  /* ---------- 上傳一張（單張走同一支 API） ---------- */
+  function uploadOne(rec, folderNo) {
+    if (!rec || !rec.dataUrl) return Promise.resolve({ ok: false, skipped: true, reason: "沒有照片內容" });
+    var no = String(folderNo || rec.sheetNo || "").trim();
+    var date = rec.date || "";
+    if (!date) return Promise.resolve({ ok: false, error: "缺少拍攝日期（date）", hint: "bad_date" });
+    if (!no) return Promise.resolve({ ok: false, error: "缺少樁號（pileNo）", hint: "bad_pile_no" });
+
+    var item = {
+      id: rec.id,
+      clientFileId: rec.id,
+      name: rec.name || (rec.id + ".jpg"),
+      dataUrl: rec.dataUrl
+    };
+
+    return postUpload(date, no, [item]).then(function (j) {
+      var r0 = (j.results && j.results[0]) || null;
+      if (r0 && r0.status === "success") {
+        return {
+          ok: true,
+          id: r0.fileId,
+          name: r0.name,
+          webViewLink: r0.webViewLink,
+          path: "查驗助手/V2/" + date + "/" + no + "/" + r0.name
+        };
+      }
+      return {
+        ok: false,
+        error: (r0 && r0.message) || j.error || "上傳失敗",
+        hint: (r0 && r0.errorCode) || j.errorCode || "unknown"
+      };
+    }).catch(function (e) {
+      var w = wrapErr(e);
+      return { ok: false, error: w.message, hint: w.hint };
+    });
+  }
+
+  /* ---------- 批次上傳：分批送後端，逐筆回報 ---------- */
   function uploadMany(recs, folderNo, opts) {
     var arr = (recs || []).slice();
     if (!arr.length) return Promise.resolve({ total: 0, ok: 0, fail: 0, results: [] });
 
     opts = opts || {};
-    var limit = Math.max(1, Math.min(3, Number(opts.concurrency || CONCURRENCY)));
+    var batchSize = Math.max(1, Math.min(3, Number(opts.concurrency || CONCURRENCY)));
     var onProgress = typeof opts.onProgress === "function" ? opts.onProgress : function () {};
 
+    var no = String(folderNo || (arr[0] && arr[0].sheetNo) || "").trim();
     var results = new Array(arr.length);
-    var cursor = 0;
     var doneCount = 0;
 
-    function worker() {
-      if (cursor >= arr.length) return Promise.resolve();
-      var idx = cursor++;
+    // 依日期分組（同一批必須同 date，因為 API 一次只收一個 date）
+    var groups = {};
+    var order = [];
+    for (var i = 0; i < arr.length; i++) {
+      var d = arr[i].date || "";
+      if (!groups[d]) { groups[d] = []; order.push(d); }
+      groups[d].push(i);
+    }
+
+    function report(idx, r) {
+      results[idx] = r;
       var rec = arr[idx];
-      return uploadOne(rec, folderNo).then(function (r) {
-        results[idx] = r;
-        if (r && r.ok) {
-          rec.driveId = r.id;
-          rec.driveName = r.name;
-          rec.driveLink = r.webViewLink;
-          rec.drivePath = r.path;
-          rec.driveError = "";
-        } else {
-          rec.driveError = (r && r.error) || "上傳失敗";
+      if (r && r.ok) {
+        rec.driveId = r.id;
+        rec.driveName = r.name;
+        rec.driveLink = r.webViewLink;
+        rec.drivePath = r.path;
+        rec.driveError = "";
+      } else {
+        rec.driveError = (r && r.error) || "上傳失敗";
+      }
+      doneCount++;
+      onProgress({ done: doneCount, total: arr.length, index: idx, result: r });
+    }
+
+    function sendBatch(date, idxs, attempt) {
+      var n = attempt || 0;
+      var items = idxs.map(function (idx) {
+        var rec = arr[idx];
+        return {
+          id: rec.id,
+          clientFileId: rec.id,
+          name: rec.name || (rec.id + ".jpg"),
+          dataUrl: rec.dataUrl
+        };
+      });
+
+      return postUpload(date, no, items).then(function (j) {
+        var rs = j.results || [];
+        for (var k = 0; k < idxs.length; k++) {
+          var r0 = rs[k];
+          if (r0 && r0.status === "success") {
+            report(idxs[k], {
+              ok: true,
+              id: r0.fileId,
+              name: r0.name,
+              webViewLink: r0.webViewLink,
+              path: "查驗助手/V2/" + date + "/" + no + "/" + r0.name
+            });
+          } else {
+            report(idxs[k], {
+              ok: false,
+              error: (r0 && r0.message) || j.error || "上傳失敗",
+              hint: (r0 && r0.errorCode) || j.errorCode || "unknown"
+            });
+          }
         }
-        doneCount++;
-        onProgress({ done: doneCount, total: arr.length, index: idx, result: r });
-        return worker();
+      }).catch(function (e) {
+        if (n < MAX_RETRY && isRetryable(e)) {
+          var wait = BASE_DELAY * Math.pow(2, n) + Math.floor(Math.random() * 300);
+          return sleep(wait).then(function () { return sendBatch(date, idxs, n + 1); });
+        }
+        var w = wrapErr(e);
+        for (var k = 0; k < idxs.length; k++) {
+          report(idxs[k], { ok: false, error: w.message, hint: w.hint });
+        }
       });
     }
 
-    var workers = [];
-    for (var i = 0; i < limit; i++) workers.push(worker());
+    // 逐日期、逐批（每批 batchSize 張）循序送出
+    var chain = Promise.resolve();
+    order.forEach(function (date) {
+      var idxs = groups[date];
+      for (var s = 0; s < idxs.length; s += batchSize) {
+        (function (chunk) {
+          chain = chain.then(function () { return sendBatch(date, chunk, 0); });
+        })(idxs.slice(s, s + batchSize));
+      }
+    });
 
-    return Promise.all(workers).then(function () {
+    return chain.then(function () {
       var ok = 0, fail = 0;
       for (var k = 0; k < results.length; k++) {
         if (results[k] && results[k].ok) ok++; else fail++;
@@ -284,7 +405,7 @@
     });
   }
 
-  /* ---------- 軟刪除隔離 ---------- */
+  /* ---------- 軟刪除隔離（仍走前端 Drive：移動到 _已刪除暫存） ---------- */
   function trashFile(rec) {
     var P = mod();
     if (!P || !rec || !rec.driveId) return Promise.resolve(false);
@@ -298,40 +419,37 @@
     }).catch(function () { return false; });
   }
 
-  /* ---------- 診斷（給設定頁用） ---------- */
+  /* ---------- 診斷 ---------- */
   function diagnose() {
     var out = { steps: [], ok: false };
     function step(name, ok, detail) { out.steps.push({ name: name, ok: !!ok, detail: detail || "" }); }
 
-    var G = global.GDrive, T = global.GDriveToken;
-    step("Drive 模組載入", !!G, G ? "已載入" : "缺少 assets/gdrive.js");
-    step("Token 模組載入", !!T, T ? "已載入" : "缺少 assets/gdrive-token.js");
+    step("上傳 API 端點", true, UPLOAD_URL);
 
-    if (!T || !T.getToken) { out.summary = "Token 模組未載入，無法診斷"; return Promise.resolve(out); }
-
-    return T.getToken().then(function (tok) {
-      step("取得 access token", !!tok, tok ? "成功（長度 " + String(tok).length + "）" : "失敗");
-      return G.api("/drive/v3/about?fields=user(emailAddress,displayName),storageQuota(limit,usage)", { silent: true });
-    }).then(function (j) {
-      var u = (j && j.user) || {};
-      step("Drive about.get", true, (u.emailAddress || "未知帳號"));
-      var q = (j && j.storageQuota) || {};
-      if (q.limit) {
-        var used = Number(q.usage || 0), lim = Number(q.limit || 0);
-        step("儲存空間", used < lim, Math.round(used / 1048576) + " MB / " + Math.round(lim / 1048576) + " MB");
-      }
-      return G.api("/drive/v3/files?pageSize=1&fields=files(id,name)", { silent: true });
+    // 1. 後端健康檢查（送一個故意缺 date 的請求，看是否回結構化錯誤）
+    return fetch(UPLOAD_URL, {
+      method: "POST",
+      headers: { "apikey": PUBLISHABLE_KEY, "Authorization": "Bearer " + PUBLISHABLE_KEY },
+      body: (function () { var f = new FormData(); f.append("pileNo", "diag"); return f; })()
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        var reachable = !!j && (j.errorCode === "bad_date" || j.errorCode === "no_file" || j.ok === true);
+        step("後端可達", reachable, reachable ? "已回應（HTTP " + r.status + "）" : "回應異常：" + String(t).slice(0, 120));
+        return j;
+      });
     }).then(function () {
-      step("files.list", true, "可讀取檔案清單");
-      return ensureFolder(V2_FOLDER, APP_ROOT_ID);
-    }).then(function (id) {
-      step("資料夾查詢／建立", !!id, "V2 folderId=" + id);
+      // 2. 前端 Drive 模組（軟刪除用）
+      var G = global.GDrive, T = global.GDriveToken;
+      step("Drive 模組載入", !!G, G ? "已載入" : "缺少 assets/gdrive.js");
+      step("Token 模組載入", !!T, T ? "已載入" : "缺少 assets/gdrive-token.js");
       out.ok = out.steps.every(function (s) { return s.ok; });
       out.summary = out.ok ? "全部通過" : "有步驟失敗，請看明細";
       return out;
     }).catch(function (e) {
       var w = wrapErr(e);
-      step("Drive API 呼叫", false, w.message);
+      step("後端可達", false, w.message);
       out.ok = false;
       out.summary = w.message;
       out.hint = w.hint;
@@ -352,6 +470,7 @@
     TRASH_FOLDER: TRASH_FOLDER,
     folder: V2_FOLDER,
     rootId: APP_ROOT_ID,
+    uploadUrl: UPLOAD_URL,
     pathLabel: "查驗助手 / " + V2_FOLDER,
     CONCURRENCY: CONCURRENCY
   };

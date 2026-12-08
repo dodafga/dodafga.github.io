@@ -242,6 +242,8 @@
   /* ---------- 狀態 ---------- */
   var S = {
     sheetId: null,
+    recId: null,           /* 指定紀錄：拍照直接歸檔到該筆編號的資料夾 */
+    recNo: "",
     date: "",
     stamp: false,
     grid: true,
@@ -314,6 +316,10 @@
   function sheetById(id) {
     var d = db();
     return (d.sheets || []).filter(function (x) { return x.id === id; })[0] || null;
+  }
+  function targetNo(sh) {
+    if (S.recNo) return S.recNo;
+    return folderNo(sh);
   }
   function folderNo(sh) {
     if (!sh) return "未命名";
@@ -607,8 +613,8 @@
     var stampBtn = fsEl.querySelector("#camFsStamp");
     var gridBtn = fsEl.querySelector("#camFsGridBtn");
     var gridEl = fsEl.querySelector("#camFsGridEl");
-    if (f) f.textContent = "📁 " + folderNo(sh);
-    if (dy) dy.textContent = dotDate(S.date) + " · 查驗助手/V2/" + S.date + "/";
+    if (f) f.textContent = "📁 " + targetNo(sh);
+    if (dy) dy.textContent = dotDate(S.date) + " · 查驗助手/V2/" + targetNo(sh) + "/" + S.date + "/";
     if (cnt) cnt.textContent = String(S.staging.length);
     if (stampBtn) stampBtn.classList.toggle("on", !!S.stamp);
     if (gridBtn) gridBtn.classList.toggle("on", S.grid !== false);
@@ -927,7 +933,8 @@
     var sh = curSheet();
     if (!sh) { toast("請先建立查驗紀錄表", "bad"); return; }
     var date = S.date || todayISO();
-    var no = folderNo(sh);
+    var no = targetNo(sh);
+    var recNo = S.recNo || "";
     S.busy = true;
     A().render();
 
@@ -937,8 +944,9 @@
         var seq = seqBase + i + 1;
         var name = no + "_" + date.replace(/-/g, "") + "_" + pad2(seq) + ".jpg";
         var rec = {
-          id: uid(), sheetId: sh.id, sheetNo: no, date: date,
-          name: name, path: "查驗助手/V2/" + date + "/" + name,
+          id: uid(), sheetId: sh.id, sheetNo: no, recNo: recNo,
+          recId: S.recId || "", date: date,
+          name: name, path: "查驗助手/V2/" + no + "/" + date + "/" + name,
           dataUrl: r.dataUrl, w: r.w, h: r.h,
           stamped: !!it.stamp, rot: it.rot || 0, native: !!r.native,
           zoom: it.zoom || 1,
@@ -958,8 +966,8 @@
       /* 上傳雲端（背景進行，失敗不影響本機已歸檔的結果） */
       /* ① Google Drive：查驗助手 / V2 / 日期 /（主要存檔路徑） */
       var driveJob = window.V2DRIVE
-        ? window.V2DRIVE.uploadMany(recs).then(function (n) {
-            if (n > 0) toast("☁ 已上傳 " + n + " 張到 Google Drive（查驗助手/V2/" + date + "）");
+        ? window.V2DRIVE.uploadMany(recs, no).then(function (n) {
+            if (n > 0) toast("☁ 已上傳 " + n + " 張到 Google Drive（查驗助手/V2/" + no + "/" + date + "）");
             else toast("⚠ Google Drive 未上傳，照片仍在本機", "bad");
             return n;
           }).catch(function () { return 0; })
@@ -1390,7 +1398,7 @@
         '</button>';
     });
     h += '</div>';
-    h += '<div class="cam-path">歸檔路徑：<b>查驗助手</b> / <b>V2</b> / <b>' + esc(S.date) + '</b> /</div>';
+    h += '<div class="cam-path">歸檔路徑：<b>查驗助手</b> / <b>V2</b> / <b>' + esc(targetNo(sh)) + '</b> / <b>' + esc(S.date) + '</b> /</div>';
     h += '</div>';
 
     /* ② 日期分類 */
@@ -1416,7 +1424,7 @@
     h += '<div class="cam-native">';
     h += '<button type="button" class="cam-big" data-cam="opencam"><span class="cam-big-ico">📷</span>' +
       '<span class="cam-big-t">開啟相機</span>' +
-      '<span class="cam-big-s">' + esc(folderNo(sh)) + ' · ' + esc(dotDate(S.date)) + ' · 4:3 · 1～5 倍變焦</span></button>';
+      '<span class="cam-big-s">' + esc(targetNo(sh)) + ' · ' + esc(dotDate(S.date)) + ' · 4:3 · 1～5 倍變焦</span></button>';
     h += '<div class="cam-native-opt">';
     h += '<label class="chk"><input type="checkbox" data-cam="stamp"' + (S.stamp ? " checked" : "") + '> 壓日期</label>';
     h += '</div>';
@@ -1615,7 +1623,28 @@
     enter: function (sheetId) {
       var d = db();
       S.sheetId = sheetId || d.activeId || (d.sheets[0] && d.sheets[0].id) || null;
+      S.recId = null;
+      S.recNo = "";
       S.date = todayISO();
+      S.staging = [];
+      S.view = "cam";
+      return openDB().then(function () { return dbAll(); })
+        .then(function (rows) { S.photos = rows || []; })
+        .catch(function (e) { S.photos = []; });
+    },
+    /* 由紀錄表的「📷 拍照」進入：直接歸檔到該筆編號的資料夾 */
+    enterRecord: function (sheetId, recId) {
+      var d = db();
+      S.sheetId = sheetId || d.activeId || null;
+      var sh = sheetById(S.sheetId);
+      var rec = null;
+      if (sh) {
+        var rs = sh.records || [];
+        for (var i = 0; i < rs.length; i++) if (rs[i].id === recId) { rec = rs[i]; break; }
+      }
+      S.recId = rec ? rec.id : null;
+      S.recNo = rec ? String(rec.no || "").trim() : "";
+      S.date = (rec && rec.date) ? rec.date : todayISO();
       S.staging = [];
       S.view = "cam";
       return openDB().then(function () { return dbAll(); })

@@ -8,7 +8,7 @@
  *     1. access token 只有 60 分鐘效期，且 Google 不發 refresh token 給
  *        純前端（implicit / popup）流程。
  *     2. 因此 token 一過期就只能再開一次彈窗，使用者每次都被問權限。
- *     3. 舊碼在非靜默路徑還帶 prompt:"consent"，等於強制每次都跳同意畫面。
+ *     3. 舊碼在非靜默路徑還帶 prompt:"consent"，等於每次都強制跳同意畫面。
  *
  * 解法：
  *   改由「後端」持有 refresh token（存在 Supabase secrets，永不進前端），
@@ -84,7 +84,8 @@
         if (!r.ok || !j || !j.ok || !j.access_token) {
           var msg = (j && (j.error || j.message)) || ("HTTP " + r.status + " " + String(txt || "").slice(0, 200));
           var err = new Error("無法取得 Google 存取權杖：" + msg);
-          err.code = "TOKEN_FETCH_FAILED";
+          err.code = (j && j.code) || "TOKEN_FETCH_FAILED";
+          err.hint = (j && j.hint) || "";
           err.status = r.status;
           throw err;
         }

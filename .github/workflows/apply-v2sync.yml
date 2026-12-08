@@ -1,0 +1,14 @@
+name: apply-v2sync
+on:
+  push:
+    paths:
+      - '_v2sync/**'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply
+        run: python3 _v2sync/patch.py

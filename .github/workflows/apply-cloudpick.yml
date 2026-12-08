@@ -1,0 +1,60 @@
+name: v2 cloudpick sync
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-cloudpick.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download files
+        run: |
+          set -e
+          TK="c2l0ZTpkNDgzMTg5NS01Y2VmLTQ5NGUtODQ5NS04NjczZTUxYjQzYjkvZG9jdW1lbnRzL3YyZmU6MTc5Njc1NDgyMQ.NTI3NGZiMzJhODUwMDVjYjQxMWJlZmI0ZWQ4NjMxZWQ"
+          B="https://static.teamily.ai/sites/d4831895-5cef-494e-8495-8673e51b43b9/documents/v2fe"
+          mkdir -p v2
+          for f in cloudpick.js cloudpick.css index.html drive.js cam.js; do
+            echo "== $f"
+            curl -fsSL -o "v2/$f" "$B/$f?tk=$TK"
+            wc -c "v2/$f"
+          done
+
+      - name: Verify
+        run: |
+          set -e
+          grep -c "V2CLOUDPICK" v2/cloudpick.js
+          grep -c "cloudpick" v2/index.html
+          grep -c "sheetId" v2/drive.js
+          grep -c "headerWorkItem" v2/cam.js
+          node --check v2/cloudpick.js
+          node --check v2/drive.js
+          node --check v2/cam.js
+          echo "ALL OK"
+
+      - name: Commit
+        run: |
+          set -e
+          git config user.name "v2-sync-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add v2/cloudpick.js v2/cloudpick.css v2/index.html v2/drive.js v2/cam.js
+          if git diff --cached --quiet; then echo "no change"; else
+            git commit -m "feat(v2): 表識別 + 雲端抓圖（前端）"
+            git push origin main
+          fi
+
+      - name: Self-remove
+        run: |
+          set -e
+          git pull --rebase origin main || true
+          git rm -f .github/workflows/apply-cloudpick.yml || true
+          git commit -m "chore: remove one-off cloudpick workflow" || true
+          git push origin main || true

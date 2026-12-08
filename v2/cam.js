@@ -966,11 +966,34 @@
       /* 上傳雲端（背景進行，失敗不影響本機已歸檔的結果） */
       /* ① Google Drive：查驗助手 / V2 / 日期 /（主要存檔路徑） */
       var driveJob = window.V2DRIVE
-        ? window.V2DRIVE.uploadMany(recs, no).then(function (n) {
-            if (n > 0) toast("☁ 已上傳 " + n + " 張到 Google Drive（查驗助手/V2/" + no + "/" + date + "）");
-            else toast("⚠ Google Drive 未上傳，照片仍在本機", "bad");
-            return n;
-          }).catch(function () { return 0; })
+        ? window.V2DRIVE.uploadMany(recs, no, {
+            concurrency: 2,
+            onProgress: function (p) {
+              if (p && p.total > 1) toast("☁ 上傳中 " + p.done + " / " + p.total + " 張…");
+            }
+          }).then(function (r) {
+            var ok = (r && r.ok) || 0, fail = (r && r.fail) || 0;
+            if (ok > 0 && fail === 0) {
+              toast("☁ 已上傳 " + ok + " 張到 Google Drive（查驗助手/V2/" + no + "/" + date + "）");
+            } else if (ok > 0 && fail > 0) {
+              var firstErr = "";
+              for (var i = 0; i < (r.results || []).length; i++) {
+                if (r.results[i] && !r.results[i].ok) { firstErr = r.results[i].error || ""; break; }
+              }
+              toast("⚠ 已上傳 " + ok + " 張，" + fail + " 張失敗" + (firstErr ? "：" + firstErr : "") + "（失敗的照片仍在本機）", "bad");
+            } else {
+              var e0 = "";
+              for (var j = 0; j < (r.results || []).length; j++) {
+                if (r.results[j] && !r.results[j].ok) { e0 = r.results[j].error || ""; break; }
+              }
+              toast("⚠ Google Drive 未上傳" + (e0 ? "：" + e0 : "") + "，照片仍在本機", "bad");
+            }
+            return ok;
+          }).catch(function (e) {
+            var msg = (e && e.message) || "未知錯誤";
+            toast("⚠ Google Drive 未上傳：" + msg + "，照片仍在本機", "bad");
+            return 0;
+          })
         : Promise.resolve(0);
       /* ② Supabase Storage：跨裝置備援 */
       driveJob.then(function () {

@@ -1,0 +1,40 @@
+name: fix-appjs-paren
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fix-appjs-paren.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Remove the stray right parenthesis in v2/app.js
+        run: node -e 'const fs=require("fs");const p="v2/app.js";const s=fs.readFileSync(p,"utf8");const BAD=/E\(\)\}\){5,};var e2=j\(\);/;const GOOD="E()}"+"))))"+";var e2=j();";if(!BAD.test(s)){console.log("NO_CHANGE_NEEDED");process.exit(0);}const o=s.replace(BAD,GOOD);fs.writeFileSync(p,o);console.log("bytes: "+s.length+" -> "+o.length);'
+
+      - name: Verify syntax
+        run: |
+          if git diff --quiet -- v2/app.js; then
+            echo "nothing changed"
+            exit 0
+          fi
+          node --check v2/app.js && echo "SYNTAX_OK"
+
+      - name: Commit the fix
+        run: |
+          if git diff --quiet -- v2/app.js; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git config user.name "dodafga"
+          git config user.email "132368659+dodafga@users.noreply.github.com"
+          git add v2/app.js
+          git commit -m "fix(v2): 移除 app.js 多餘的右括號（e21090d 造成語法錯誤、主頁空白）"
+          git push origin HEAD:main

@@ -444,6 +444,42 @@ Deno.serve(async (req) => {
   }
 
   /* ---------- 完整自檢：換發 → about.get → files.list → 建資料夾 → 上傳 → 清理 ---------- */
+  /* ---------- 診斷測試物清理（_diag_check_ / _selftest_） ---------- */
+  async function cleanupDiagArtifacts(tok: Tok): Promise<{ ok: boolean; count: number; detail: string }> {
+    let count = 0;
+    const errors: string[] = [];
+    for (const prefix of ["_diag_check_", "_selftest_"]) {
+      let pageToken = "";
+      for (let guard = 0; guard < 10; guard++) {
+        const q = encodeURIComponent(`name contains '${prefix}' and trashed = false`);
+        const url = `/drive/v3/files?q=${q}&pageSize=100&fields=nextPageToken,files(id,name,mimeType)` +
+          (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
+        const r = await driveFetch(url);
+        if (!r.ok) { errors.push(`list ${prefix} HTTP ${r.status}`); break; }
+        const j: any = await r.json();
+        const files: any[] = j.files || [];
+        for (const f of files) {
+          const dr = await driveFetch(`/drive/v3/files/${f.id}`, { method: "DELETE" });
+          if (dr.ok || dr.status === 204) count++;
+          else errors.push(`del ${f.name} HTTP ${dr.status}`);
+        }
+        pageToken = j.nextPageToken || "";
+        if (!pageToken) break;
+      }
+    }
+    return { ok: errors.length === 0, count, detail: errors.slice(0, 3).join("；") || "無錯誤" };
+  }
+
+  if (action === "cleanup") {
+    try {
+      const tok = await getAccessToken();
+      const r = await cleanupDiagArtifacts(tok);
+      return json({ ok: r.ok, count: r.count, detail: r.detail, ms: Date.now() - started });
+    } catch (e: any) {
+      return json({ ok: false, count: 0, detail: String(e?.message || e), ms: Date.now() - started });
+    }
+  }
+
   if (action === "selftest") {
     const steps: any[] = [];
     const step = (name: string, ok: boolean, detail: string, extra: any = {}) =>
@@ -490,7 +526,10 @@ Deno.serve(async (req) => {
 
     // 6. 建立資料夾
     let folderId = "";
-    const fname = "_selftest_" + Date.now();
+    const d = new Date();
+    const ymd = d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, "0") + String(d.getUTCDate()).padStart(2, "0");
+    const DIAG_PREFIX = "_diag_check_" + ymd;
+    const fname = DIAG_PREFIX + "_" + Date.now();
     try {
       const cr = await driveFetch("/drive/v3/files?fields=id,name", {
         method: "POST",
@@ -513,7 +552,7 @@ Deno.serve(async (req) => {
     if (folderId) {
       try {
         const boundary = "----v2selftest" + Date.now();
-        const meta = JSON.stringify({ name: "selftest.txt", parents: [folderId] });
+        const meta = JSON.stringify({ name: DIAG_PREFIX + "_selftest.txt", parents: [folderId] });
         const bodyStr =
           `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
           `--${boundary}\r\nContent-Type: text/plain\r\n\r\nv2 selftest ${new Date().toISOString()}\r\n` +
@@ -535,15 +574,10 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 8. 清理測試資料夾
-    if (folderId) {
-      try {
-        const dr = await driveFetch(`/drive/v3/files/${folderId}`, { method: "DELETE" });
-        step("清理測試資料", dr.ok || dr.status === 204, dr.ok || dr.status === 204 ? "已刪除測試資料夾" : `HTTP ${dr.status}`);
-      } catch (e: any) {
-        step("清理測試資料", false, String(e?.message || e));
-      }
-    }
+    // 8. 清理測試資料夾（含本次與任何殘留的 _diag_check_ / _selftest_ 測試物）
+    const cleaned = await cleanupDiagArtifacts(tok);
+    step("清理測試資料", cleaned.ok,
+      cleaned.ok ? `已清除 ${cleaned.count} 個測試項目（前綴 ${DIAG_PREFIX}）` : cleaned.detail);
 
     const ok = steps.every((s) => s.ok);
     return json({

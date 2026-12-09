@@ -90,6 +90,7 @@
             '<button class="dc-btn dc-selftest" type="button">完整自檢（含上傳）</button>' +
             '<button class="dc-btn dc-reauth" type="button">重新授權</button>' +
             '<button class="dc-btn dc-cache" type="button">清除資料夾快取</button>' +
+            '<button class="dc-btn dc-clean" type="button">🧹 一鍵清理測試檔</button>' +
           '</div>' +
           '<div class="dc-note">診斷只會讀取憑證長度與格式，不會顯示任何憑證內容。</div>' +
         '</div>' +
@@ -102,8 +103,25 @@
     var selfBtn = mask.querySelector(".dc-selftest");
     var reBtn = mask.querySelector(".dc-reauth");
     var cacheBtn = mask.querySelector(".dc-cache");
+    var cleanBtn = mask.querySelector(".dc-clean");
 
     function close() { if (mask.parentNode) mask.parentNode.removeChild(mask); }
+    cleanBtn.addEventListener("click", function () {
+      cleanBtn.disabled = true;
+      var old = cleanBtn.textContent;
+      cleanBtn.textContent = "清理中…";
+      callFn("cleanup").then(function (r) {
+        var j = r.json || {};
+        cleanBtn.disabled = false;
+        cleanBtn.textContent = old;
+        if (j.ok) alert("已清除 " + (j.count || 0) + " 個測試項目（_diag_check_ / _selftest_）");
+        else alert("清理失敗：" + (j.detail || r.text || "無回應"));
+      }).catch(function (e) {
+        cleanBtn.disabled = false;
+        cleanBtn.textContent = old;
+        alert("清理失敗：" + ((e && e.message) || e));
+      });
+    });
     mask.querySelector(".dc-x").addEventListener("click", close);
     mask.addEventListener("click", function (e) { if (e.target === mask) close(); });
 

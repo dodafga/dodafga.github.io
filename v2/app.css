@@ -22,3 +22,14 @@
 .qk-no input{margin:0;width:14px;height:14px;cursor:pointer}
 .qk-no:has(input:checked){background:#e8f1ff;border-color:#4a86d8;color:#1b4f9c;font-weight:700}
 @media(max-width:520px){.qk-row .proj-fld{max-width:none!important;flex:1 1 100%}}
+.cam-pend{display:inline-block;margin-top:4px;font-size:10.5px;font-weight:800;color:#a05a12;background:#fff4e8;border:1px solid #f3d9bd;border-radius:5px;padding:1px 6px}
+.cam-done{display:inline-block;margin-top:4px;font-size:10.5px;font-weight:800;color:#2f7d5b;background:#eaf5ef;border:1px solid #cfe6da;border-radius:5px;padding:1px 6px}
+/* 頁籤：單行不折行 */
+#sheetNav{white-space:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#sheetNav .navchip{white-space:nowrap;flex:0 0 auto}
+/* 查驗資訊 8 欄表：固定首欄 + 滑動提示 */
+.info-scroll{position:relative}
+.info-tbl th:first-child,.info-tbl td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 #e6ebf0}
+.info-tbl thead th:first-child{background:#f4f7fa;z-index:3}
+.info-hint{margin-top:8px;font-size:11px;color:#7a8896;background:#f6f9fc;border:1px dashed #d7e2ec;border-radius:6px;padding:5px 9px;display:inline-block}
+@media(max-width:520px){.info-hint{display:block}}

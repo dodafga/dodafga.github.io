@@ -135,7 +135,8 @@
     wrap.className = "subcard moda-card";
     wrap.id = "modaCard";
 
-    var recs = sh.records || [];
+    /* 新表預設會有一列空白列 → 不列成按鈕，避免工地誤點「（未填）」 */
+    var recs = (sh.records || []).filter(function (r) { return r && String(r.no || "").trim(); });
     var chips = recs.map(function (r, i) {
       var st = statusOf(sh, r);
       return '<button type="button" class="moda-chip ' + st + '" data-moda="pick" data-rid="' + r.id + '">' +

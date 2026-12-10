@@ -126,11 +126,9 @@
   /* ============================================================
      UI：預排編號面板（插在查驗紀錄表上方）
      ============================================================ */
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c];
-    });
-  }
+  /* 輸入狀態暫存：每次 render 卡片會整塊重建，若不保留就使用者打到一半的編號會消失
+     （實測：填入 PLAT-7,9,... 後按建立，render 一跑輸入框就變空）。 */
+  var uiState = { pre: "", insp: DEFAULT_PEOPLE[0], sup: DEFAULT_PEOPLE[1] };
 
   function buildPanel(sh) {
     var wrap = document.createElement("div");
@@ -138,7 +136,7 @@
     wrap.id = "modaCard";
 
     var recs = sh.records || [];
-    var chips = recs.map(function (r) {
+    var chips = recs.map(function (r, i) {
       var st = statusOf(sh, r);
       return '<button type="button" class="moda-chip ' + st + '" data-moda="pick" data-rid="' + r.id + '">' +
         '<span class="moda-no">' + esc(r.no || "\uff08\u672a\u586b\uff09") + '</span>' +
@@ -149,14 +147,19 @@
       '<div class="subcard-h"><div class="subcard-t">\ud83d\udccb \u73fe\u5834\u67e5\u9a57\u52d5\u7dda</div>' +
       '<div class="spacer"></div><div class="badge sm">' + recs.length + ' \u500b\u7de8\u865f</div></div>' +
       '<div class="moda-pre"><label><span>\u9810\u6392\u7de8\u865f\uff08\u53ef\u9017\u865f\u6216\u5340\u9593\uff0c\u5982 PLAT-7,9,2 \u6216 PLAT-1~8\uff09</span>' +
-      '<input type="text" id="modaPre" placeholder="PLAT-7,9,2,4,6,8"></label>' +
+      '<input type="text" id="modaPre" placeholder="PLAT-7,9,2,4,6,8" value="' + esc(uiState.pre) + '"></label>' +
       '<button type="button" class="btn primary sm" data-moda="pre">\u5c55\u958b\u4e26\u5efa\u7acb</button></div>' +
       '<div class="moda-people"><label><span>\u67e5\u9a57\u4eba\u54e1\uff08\u9810\u8a2d\uff09</span>' +
-      '<input type="text" id="modaInsp" value="' + esc(DEFAULT_PEOPLE[0]) + '"></label>' +
+      '<input type="text" id="modaInsp" value="' + esc(uiState.insp) + '"></label>' +
       '<label><span>\u5354\u540c\uff08\u9078\u586b\uff09</span>' +
-      '<input type="text" id="modaSup" value="' + esc(DEFAULT_PEOPLE[1]) + '"></label></div>' +
+      '<input type="text" id="modaSup" value="' + esc(uiState.sup) + '"></label></div>' +
       '<div class="moda-grid">' + (chips || '<div class="muted-sm">\u5c1a\u7121\u7de8\u865f\uff0c\u8acb\u5148\u5728\u4e0a\u65b9\u8f38\u5165\u4e26\u6309\u300c\u5c55\u958b\u4e26\u5efa\u7acb\u300d\u3002</div>') + '</div>';
     return wrap;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c];
+    });
   }
 
   function injectPanel() {
@@ -187,6 +190,8 @@
     if (!rec) return;
     var insp = (document.getElementById("modaInsp") || {}).value || DEFAULT_PEOPLE[0];
     var sup = (document.getElementById("modaSup") || {}).value || "";
+    uiState.insp = insp;
+    uiState.sup = sup;
     if (!rec.date) rec.date = todayISO();
     rec.insp = insp;
     rec.sup = sup;
@@ -318,6 +323,9 @@
       if (!list.length) { toast("\u8acb\u8f38\u5165\u81f3\u5c11\u4e00\u500b\u7de8\u865f", "bad"); return; }
       var insp = (document.getElementById("modaInsp") || {}).value || DEFAULT_PEOPLE[0];
       var sup = (document.getElementById("modaSup") || {}).value || "";
+      uiState.pre = inp ? inp.value : "";
+      uiState.insp = insp;
+      uiState.sup = sup;
       var made = 0, skip = 0;
       list.forEach(function (no) {
         var dup = (sh.records || []).some(function (r) { return String(r.no) === String(no); });

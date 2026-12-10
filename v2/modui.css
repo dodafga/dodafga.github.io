@@ -1,1 +1,52 @@
-PLACEHOLDER_CSS
+/* v2/modui.css — 模組 A / C 的 UI 樣式（overlay，不動 app.css） */
+.moda-card { margin-bottom: 12px; }
+.moda-pre, .moda-people { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+.moda-pre label, .moda-people label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; min-width: 160px; }
+.moda-pre label span, .moda-people label span { font-size: 12px; color: #5b6672; }
+.moda-pre input, .moda-people input {
+  height: 38px; padding: 0 10px; border: 1px solid #cfd6dd; border-radius: 8px;
+  font-size: 15px; background: #fff; color: #1f2937;
+}
+.moda-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.moda-chip {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 58px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+  border: 1.5px solid #cfd6dd; background: #f7f9fb; text-align: left;
+  font-family: inherit; transition: transform .08s, box-shadow .12s;
+}
+.moda-chip:active { transform: scale(.97); }
+.moda-chip .moda-no { font-size: 15px; font-weight: 700; color: #1f2937; letter-spacing: .2px; }
+.moda-chip .moda-st { font-size: 11.5px; color: #6b7683; }
+.moda-chip.none { border-color: #cfd6dd; background: #f7f9fb; }
+.moda-chip.checked { border-color: #2f7fd1; background: #e8f2fc; }
+.moda-chip.checked .moda-st { color: #1f6bb5; font-weight: 600; }
+.moda-chip.done { border-color: #2f9e63; background: #e7f6ee; }
+.moda-chip.done .moda-st { color: #1f7a4a; font-weight: 600; }
+
+/* 相機確認畫面：快捷 caption + 兩顆大按鈕 */
+.moda-caps { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 10px 0; }
+.moda-cap {
+  padding: 7px 11px; border-radius: 999px; border: 1.5px solid #cfd6dd;
+  background: #fff; color: #3b4652; font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
+.moda-cap.on { border-color: #2f7fd1; background: #e8f2fc; color: #1f6bb5; font-weight: 700; }
+.camrv-btn.moda-more, .camrv-btn.moda-next {
+  min-height: 46px; font-size: 14.5px; font-weight: 700; border-radius: 10px;
+}
+.camrv-btn.moda-more { background: #eef3f8; color: #1f2937; border: 1.5px solid #cfd6dd; }
+.camrv-btn.moda-next { background: #2f7fd1; color: #fff; border: 1.5px solid #2f7fd1; }
+
+/* 模組 C 匯出列 */
+.modc-bar {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 10px 12px; margin-bottom: 10px; border-radius: 10px;
+  background: #f2f6fa; border: 1px solid #dde5ec;
+}
+.modc-hint { font-size: 11.5px; color: #6b7683; }
+
+@media (max-width: 420px) {
+  .moda-grid { grid-template-columns: repeat(2, 1fr); }
+  .moda-chip { min-height: 62px; }
+  .moda-chip .moda-no { font-size: 16px; }
+  .camrv-btn.moda-more, .camrv-btn.moda-next { flex: 1 1 46%; }
+}

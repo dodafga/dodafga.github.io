@@ -96,9 +96,10 @@
   function headerOf(sh) {
     var h = (sh && sh.header) || {};
     var p = (sh && sh.project) || {};
-    /* 主檔實際欄位：project.name / project.item / project.contract */
-    var item = h.workSpecOnly || p.item || "";
-    var code = h.workItemCode || p.contract || "";
+    /* 主檔實際欄位：project.name / project.item / project.contract
+       舊資料另存 contractNo / contractText → 兩組都支援 */
+    var item = h.workSpecOnly || p.item || p.contractText || "";
+    var code = h.workItemCode || p.contract || p.contractNo || "";
     var joined = [code, item].filter(Boolean).join("\uff0c");
     return {
       projectName: h.projectName || p.name || "",

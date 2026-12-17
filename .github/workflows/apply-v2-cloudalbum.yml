@@ -1,0 +1,22 @@
+name: apply-v2-cloudalbum
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/apply_v2_cloudalbum_patch.py"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v2 cloud album patch
+        run: python3 tools/apply_v2_cloudalbum_patch.py
+      - name: Commit changes
+        run: |
+          git config user.name "teamily-agent"
+          git config user.email "agent@teamily.ai"
+          git add -A
+          git diff --cached --quiet || git commit -m "feat(v2): 雲端相簿改讀 TimeCamera Drive 歸檔結構（共用 shared/path-rules.json）"
+          git push

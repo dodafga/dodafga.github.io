@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "rootFolder": "TimeCamera",
+  "categories": ["查驗", "施工"],
+  "defaultCategory": "查驗",
+  "dateFolderFormat": "yyyyMMdd",
+  "unfiledFolder": "未歸檔",
+  "unnamedProject": "未命名工程",
+  "uncategorized": "未分類",
+  "projects": [
+    { "name": "布袋商港聯外道路新闢工程", "subitems": ["預壘樁", "鋼筋模板及牆身鋼筋", "混凝土澆置", "回填夯實"] },
+    { "name": "義力營造", "subitems": ["預壘樁", "鋼筋模板及牆身鋼筋", "混凝土澆置"] }
+  ],
+  "subitems": ["預壘樁", "鋼筋模板及牆身鋼筋", "混凝土澆置", "回填夯實", "材料進場", "缺失修繕"]
+}

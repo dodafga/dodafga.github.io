@@ -16,6 +16,8 @@
 //
 // 查驗日期已退回「純欄位」角色：抓圖不強制要求日期一致，僅作選填過濾。
 
+import { PATH_RULES } from "../_shared/path-rules.ts";
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -327,6 +329,87 @@ Deno.serve(async (req) => {
     } catch (e: any) {
       log("image_proxy_error", { fileId, size, message: String(e?.message || e) });
       return json({ ok: false, error: String(e?.message || e), errorCode: "image_proxy_error" }, 502);
+    }
+  }
+
+  /* 雲端相簿：直接讀 TimeCamera App 的歸檔結構
+     TimeCamera / 工程名稱 / 查驗 or 施工 / 分項工程 / 日期 or 未歸檔 / *.jpg
+     路徑規則來自 shared/path-rules.json（與 App 同一份定義） */
+  if (req.method === "POST" && action === "list") {
+    let body: any = {};
+    try { body = await req.json(); } catch (_) { body = {}; }
+    const fProject = String(body.project || "").trim();
+    const fCategory = String(body.category || "").trim();
+    const fSubitem = String(body.subitem || "").trim();
+    const fDate = String(body.date || "").trim();
+    const maxItems = Math.max(1, Math.min(500, Number(body.max || 300)));
+    try {
+      const rootId = envOr("ROOT_FOLDER_ID", DEFAULT_ROOT_ID);
+      let tcId = envOr("TIMECAMERA_FOLDER_ID", "");
+      if (!tcId) {
+        const q = `name = '${qEscape(PATH_RULES.rootFolder)}' and mimeType = '${FOLDER_MIME}' and trashed = false`;
+        const j = await driveList(`/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=10${DRIVE_OPTS}`);
+        const f = (j && j.files) || [];
+        tcId = f.length ? String(f[0].id) : "";
+      }
+      if (!tcId) {
+        return json({ ok: true, root: { id: "", name: PATH_RULES.rootFolder }, folders: [], items: [], total: 0,
+          message: `找不到 Google Drive 的「${PATH_RULES.rootFolder}」資料夾（請先用 TimeCamera App 上傳一張照片）` });
+      }
+      const sbUrl = envOr("SUPABASE_URL", "https://ohwzrcrmdmqnxbxjfuus.supabase.co");
+      const thumbBase = `${sbUrl}/functions/v1/cloud-photos?action=image&size=thumb&fileId=`;
+      const fullBase = `${sbUrl}/functions/v1/cloud-photos?action=image&size=full&fileId=`;
+      const items: any[] = [];
+      const folders: any[] = [];
+      const seen = new Set<string>();
+      const pushImg = (f: DriveFile, path: string[]) => {
+        if (seen.has(f.id) || items.length >= maxItems) return;
+        seen.add(f.id);
+        items.push({
+          fileId: f.id, fileName: f.name, folderPath: path, folderPathText: path.join(" / "),
+          projectName: path[0] || "", category: path[1] || "", subitem: path[2] || "", dateFolder: path[3] || "",
+          thumbUrl: thumbBase + encodeURIComponent(f.id), viewUrl: fullBase + encodeURIComponent(f.id),
+          webViewLink: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`,
+          mimeType: f.mimeType || "", size: f.size || "", createdTime: f.createdTime || "",
+        });
+      };
+      const walk = async (folderId: string, path: string[], depth: number) => {
+        if (items.length >= maxItems) return;
+        const imgs = await listImages(folderId, Math.min(200, maxItems - items.length));
+        imgs.forEach((f) => pushImg(f, path));
+        if (depth >= 4) return;
+        let subs: { id: string; name: string }[] = [];
+        try { subs = await listSubFolders(folderId, 100); } catch (_) { subs = []; }
+        for (const s of subs) {
+          if (items.length >= maxItems) break;
+          const np = path.concat([s.name]);
+          if (depth === 3) folders.push({ id: s.id, path: np, pathText: np.join(" / ") });
+          await walk(s.id, np, depth + 1);
+        }
+      };
+      await walk(tcId, [], 0);
+      // 篩選（依共用路徑規則）
+      const filtered = items.filter((it) => {
+        if (fProject && it.projectName !== fProject) return false;
+        if (fCategory && it.category !== fCategory) return false;
+        if (fSubitem && it.subitem !== fSubitem) return false;
+        if (fDate && it.dateFolder !== fDate.replace(/-/g, "")) return false;
+        return true;
+      });
+      filtered.sort((a, b) => String(b.createdTime || "").localeCompare(String(a.createdTime || "")));
+      log("list_done", { total: filtered.length, folders: folders.length, ms: Date.now() - started });
+      return json({
+        ok: true,
+        root: { id: tcId, name: PATH_RULES.rootFolder },
+        rules: { categories: PATH_RULES.categories, projects: PATH_RULES.projects.map((p: any) => p.name), subitems: PATH_RULES.subitems },
+        folders, items: filtered, total: filtered.length,
+        message: filtered.length ? "" : "查無照片",
+        ms: Date.now() - started,
+      });
+    } catch (e: any) {
+      const code = e?.hint || e?.code || (e?.status ? `http_${e.status}` : "unknown");
+      log("list_failed", { code, message: String(e?.message || e) });
+      return json({ ok: false, error: String(e?.message || e), errorCode: code, items: [], folders: [], total: 0 }, e?.fatal ? 401 : 502);
     }
   }
 

@@ -195,3 +195,72 @@ body { padding-bottom: calc(var(--v2-tab-h) + env(safe-area-inset-bottom, 0px) +
   .v2-tab .v2-tab-tx { font-size: 10px; }
   .v2-kv > span { min-width: 66px; }
 }
+
+/* ============================================================
+   20261218b — 版面重做：3 分頁（報驗／查驗／打包）＋ 頁首設定齒輪
+   ============================================================ */
+.v2-tab { gap: 1px; }
+.v2-tab .v2-tab-sub {
+  font-size: 9px;
+  line-height: 1.1;
+  color: #A3ACB4;
+  letter-spacing: .02em;
+}
+.v2-tab.on .v2-tab-sub { color: #1F6FEB; }
+
+/* 頁首設定齒輪 */
+.v2-gear {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  margin-left: 6px;
+  border: 1px solid #DDE3E8;
+  border-radius: 10px;
+  background: #fff;
+  color: #5A6672;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.v2-gear.on { background: #1F6FEB; border-color: #1F6FEB; color: #fff; }
+.v2-gear:active { background: #F4F6F8; }
+
+/* 階段提示條 */
+.v2-stage-hint {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #F2F6FB;
+  border: 1px solid #DCE7F5;
+}
+.v2-stage-hint .v2-sh-no {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1F6FEB;
+  white-space: nowrap;
+}
+.v2-stage-hint .v2-sh-tx {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #4A5663;
+}
+
+/* 設定模式返回列 */
+.v2-setbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.v2-setbar .v2-setbar-tx { font-size: 12px; color: #7A848D; }
+
+@media (max-width: 420px) {
+  .v2-tab .v2-tab-tx { font-size: 12px; }
+  .v2-tab .v2-tab-sub { font-size: 9px; }
+  .v2-stage-hint { flex-direction: column; gap: 3px; }
+}

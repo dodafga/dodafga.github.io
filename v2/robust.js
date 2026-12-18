@@ -245,17 +245,52 @@
   function saveQueue(q) {
     try { localStorage.setItem(SYNC_KEY, JSON.stringify(q || [])); } catch (e) {}
   }
+  /* SPEC-20261218a 規格四-3：唯一 taskId 去重 + 重試退避上限 */
+  var MAX_ATTEMPTS = 5;
+  function taskIdOf(item) {
+    if (!item) return "";
+    if (item.taskId) return String(item.taskId);
+    return [item.kind || "photo", item.sheetId || "", item.no || "", item.name || item.id || ""].join("|");
+  }
   function enqueue(item) {
+    if (!item) return loadQueue().length;
     var q = loadQueue();
-    var key = item && (item.id || item.fileId || item.name);
-    if (key && q.some(function (x) { return (x.id || x.fileId || x.name) === key; })) return q.length;
+    var tid = taskIdOf(item);
+    item.taskId = tid;
+    if (typeof item.attempts !== "number") item.attempts = 0;
+    if (typeof item.nextAt !== "number") item.nextAt = 0;
+    var hit = q.filter(function (x) { return taskIdOf(x) === tid; })[0];
+    if (hit) {
+      /* 同一任務已在佇列：不重複寫入，只更新時間戳 */
+      hit.ts = item.ts || hit.ts;
+      saveQueue(q);
+      updateSyncBadge();
+      return q.length;
+    }
     q.push(item);
     saveQueue(q);
     updateSyncBadge();
     return q.length;
   }
+  function markAttempt(taskId) {
+    var q = loadQueue(), hit = null;
+    q.forEach(function (x) { if (taskIdOf(x) === taskId) hit = x; });
+    if (!hit) return null;
+    hit.attempts = (hit.attempts || 0) + 1;
+    /* 退避：2s, 4s, 8s, 16s, 32s（上限 60s） */
+    var wait = Math.min(60000, 2000 * Math.pow(2, hit.attempts - 1));
+    hit.nextAt = Date.now() + wait;
+    if (hit.attempts >= MAX_ATTEMPTS) hit.giveUp = true;
+    saveQueue(q);
+    updateSyncBadge();
+    return hit;
+  }
+  function dueQueue(now) {
+    now = now || Date.now();
+    return loadQueue().filter(function (x) { return !x.giveUp && (!x.nextAt || x.nextAt <= now); });
+  }
   function dequeue(key) {
-    var q = loadQueue().filter(function (x) { return (x.id || x.fileId || x.name) !== key; });
+    var q = loadQueue().filter(function (x) { return (x.id || x.fileId || x.name) !== key && taskIdOf(x) !== key; });
     saveQueue(q);
     updateSyncBadge();
     return q.length;
@@ -309,11 +344,44 @@
       if (typeof sh.project[k] !== "string") sh.project[k] = str(sh.project[k]);
     });
     if (typeof sh.sheetId !== "string") sh.sheetId = str(sh.sheetId);
+    /* ---- SPEC-20261218a 規格二：SheetHeader 擴充（只補不刪） ---- */
+    if (!isObj(sh.header)) sh.header = {};
+    var H = sh.header;
+    if (typeof H.status !== "string" || ["draft", "notified", "inspecting", "locked"].indexOf(H.status) < 0) H.status = "draft";
+    if (typeof H.formCode !== "string" || !H.formCode) H.formCode = "F-24-19";
+    ["officialNo", "scheduledTime", "unlockedAt", "workItemShort", "workItemFull", "ownerOrg", "pcmOrg", "supervisorOrg", "contractor", "siteManager", "projectName", "applyDate"].forEach(function (k) {
+      if (typeof H[k] !== "string") H[k] = str(H[k]);
+    });
+    if (typeof H.schemaVersion !== "number") H.schemaVersion = 1;
     sh.records.forEach(function (r) {
       if (!isObj(r)) return;
-      if (!r.id) r.id = uid();
-      ["date", "insp", "sup", "no", "applyDate"].forEach(function (k) { if (typeof r[k] !== "string") r[k] = str(r[k]); });
-      if (!isObj(r.vals) || Array.isArray(r.vals)) r.vals = {};
+      try {
+        if (!r.id) r.id = uid();
+        ["date", "insp", "sup", "no", "applyDate", "zone", "inspectTime", "overallResult"].forEach(function (k) { if (typeof r[k] !== "string") r[k] = str(r[k]); });
+        if (!isObj(r.vals) || Array.isArray(r.vals)) r.vals = {};
+        /* inspectors：字串 → 陣列（舊值 split），並與 insp/sup 保持同步 */
+        if (!Array.isArray(r.inspectors)) {
+          if (typeof r.inspectors === "string" && r.inspectors) r.inspectors = r.inspectors.split(/[、,，]/).map(function (s) { return String(s).trim(); }).filter(Boolean);
+          else r.inspectors = [];
+        }
+        if (!r.inspectors.length) {
+          [r.insp, r.sup].forEach(function (s) { if (s && r.inspectors.indexOf(s) < 0) r.inspectors.push(s); });
+        }
+        if (!Array.isArray(r.dimensions)) r.dimensions = [];
+        r.dimensions.forEach(function (d) {
+          if (!isObj(d)) return;
+          ["item", "spec", "actual"].forEach(function (k) { if (typeof d[k] !== "string") d[k] = str(d[k]); });
+          if (typeof d.pass !== "boolean" && d.pass !== null) d.pass = null;
+          if (!isObj(d.rule)) d.rule = null;
+        });
+        if (typeof r.overallManual !== "boolean") r.overallManual = false;
+        if (!Array.isArray(r.photos)) r.photos = [];
+        r.photos.forEach(function (p) {
+          if (!isObj(p)) return;
+          ["photoId", "fileName", "drivePath", "takenDate", "caption"].forEach(function (k) { if (typeof p[k] !== "string") p[k] = str(p[k]); });
+          if (typeof p.usedInRow !== "number" && p.usedInRow !== null) p.usedInRow = null;
+        });
+      } catch (e) { /* 單筆失敗只補預設值，不中斷整張表 */ }
     });
     sh.dataCols.forEach(function (c) {
       if (!isObj(c)) return;
@@ -398,7 +466,7 @@
     });
     global.addEventListener("offline", function () {
       updateSyncBadge();
-      toast("⚠ 目前離線，資料會先存在本機，恢復連線後自動補傳", "bad");
+      toast("⚠ 目前離線，資料會先存本機，恢復連線後自動補傳", "bad");
     });
   }
 
@@ -411,6 +479,45 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 
+  /* ============================================================
+     V2DATA：統一存取器（規格二 R4 緩解）
+     ============================================================ */
+  function inspectorsOf(rec) {
+    if (!rec) return [];
+    if (Array.isArray(rec.inspectors)) return rec.inspectors.slice();
+    if (typeof rec.inspectors === "string" && rec.inspectors) {
+      return rec.inspectors.split(/[、,，]/).map(function (s) { return String(s).trim(); }).filter(Boolean);
+    }
+    var out = [];
+    [rec.insp, rec.sup].forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
+    return out;
+  }
+  function overallOf(rec) {
+    if (!rec) return null;
+    if (rec.overallManual && rec.overallResult) return rec.overallResult;
+    var dims = Array.isArray(rec.dimensions) ? rec.dimensions : [];
+    if (!dims.length) return rec.overallResult || null;
+    var anyFail = false, anyNull = false;
+    dims.forEach(function (d) {
+      if (!d) return;
+      if (d.pass === false) anyFail = true;
+      else if (d.pass !== true) anyNull = true;
+    });
+    if (anyFail) return "不合格";
+    if (anyNull) return "待複查";
+    return "合格";
+  }
+  function statusOf(sh) {
+    var h = (sh && sh.header) || {};
+    return h.status || "draft";
+  }
+  global.V2DATA = {
+    inspectors: inspectorsOf,
+    overall: overallOf,
+    status: statusOf,
+    STATUS_LABEL: { draft: "草稿", notified: "已報驗", inspecting: "查驗中", locked: "已核章歸檔" }
+  };
+
   global.V2ROBUST = {
     SCHEMA_VERSION: SCHEMA_VERSION,
     blobPut: blobPut, blobGet: blobGet, blobDel: blobDel,
@@ -421,6 +528,7 @@
     newRequest: newRequest, isCurrent: isCurrent, cancelScope: cancelScope,
     lock: lock, unlock: unlock, isLocked: isLocked,
     enqueue: enqueue, dequeue: dequeue, queueSize: queueSize, updateSyncBadge: updateSyncBadge,
+    taskIdOf: taskIdOf, markAttempt: markAttempt, dueQueue: dueQueue, MAX_ATTEMPTS: MAX_ATTEMPTS,
     setRetryHandler: setRetryHandler,
     normDB: normDB, normSheet: normSheet, safeCalc: safeCalc,
     addDirty: addDirty, clearDirty: clearDirty, isDirty: isDirty,

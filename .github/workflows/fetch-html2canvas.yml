@@ -1,0 +1,26 @@
+name: fetch-html2canvas
+# 一次性：把 html2canvas 1.4.1 下載到 v2/assets/html2canvas.min.js（SPEC-20261218a 規格四-1 本地化）
+on:
+  push:
+    paths:
+      - '.github/workflows/fetch-html2canvas.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download html2canvas 1.4.1
+        run: |
+          mkdir -p v2/assets
+          curl -fsSL -o v2/assets/html2canvas.min.js https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js
+          ls -l v2/assets/html2canvas.min.js
+          md5sum v2/assets/html2canvas.min.js
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add v2/assets/html2canvas.min.js
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "chore(v2): 加入本地 html2canvas 1.4.1（v2/assets/html2canvas.min.js）" && git push; fi

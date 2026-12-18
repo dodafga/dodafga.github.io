@@ -5,7 +5,7 @@
 (function (global) {
   "use strict";
 
-  var VERSION = "20261218a";
+  var VERSION = "20261218b";
 
   function db() { try { return global.V2APP && global.V2APP.getDB ? global.V2APP.getDB() : null; } catch (e) { return null; } }
   function curSheet() {
@@ -88,7 +88,7 @@
       el = document.createElement("div");
       el.id = "v2Dim";
       el.className = "subcard v2-block";
-      el.setAttribute("data-v2-block", "p3");
+      el.setAttribute("data-v2-block", "t2");
     }
     if (!rec) {
       el.innerHTML = '<div class="subcard-h"><div class="subcard-t">📏 實測尺寸</div></div>' +

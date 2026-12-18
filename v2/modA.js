@@ -124,9 +124,9 @@
   var STATUS_LABEL = { none: "\u672a\u67e5\u9a57", checked: "\u5df2\u6253\u5361", done: "\u5df2\u5b8c\u62cd" };
 
   /* ============================================================
-     UI：預排編號面板（插在查驗紀錄表上方）
+     UI：預排編號面板（插在查驗記錄表上方）
      ============================================================ */
-  /* 輸入狀態暫存：每次 render 卡片會整塊重建，若不保留就使用者打到一半的編號會消失
+  /* 輸入狀態暫存：每次 render 卡片會整塊重建，若不保留就使使用者打到一半的編號會消失
      （實測：填入 PLAT-7,9,... 後按建立，render 一跑輸入框就變空）。 */
   var uiState = { pre: "", insp: DEFAULT_PEOPLE[0], sup: DEFAULT_PEOPLE[1] };
 
@@ -197,7 +197,11 @@
     rec.insp = insp;
     rec.sup = sup;
     rec.checkTime = nowStamp();
+    /* SPEC-20261218a 規格二：同步寫入新欄位（inspectTime / inspectors[]） */
+    rec.inspectTime = rec.checkTime;
+    rec.inspectors = [insp, sup].filter(Boolean);
     rec.selected = true;
+    if (sh && sh.header) sh.header.status = "inspecting";
     save();
     try { if (global.V2APP && global.V2APP.render) global.V2APP.render(); } catch (e) {}
     toast("\u2713 " + (rec.no || "\u672c\u7b46") + " \u5df2\u6253\u5361 " + rec.checkTime + "\uff08" + insp + (sup ? "\u3001" + sup : "") + "\uff09");

@@ -5,6 +5,15 @@
 
 ---
 
+## 20261218a — 分頁架構、區塊順序調整與四項防呆升級（SPEC-20261218a）
+
+- **改了什麼**：新增 5 分頁（P1 記錄表／P2 請驗／P3 查驗／P4 打包／P5 設定）與區塊重排；資料結構擴充 `header.status/formCode/officialNo/scheduledTime`、`record.dimensions[]/inspectors[]/overallResult`、`photo.takenDate`（只補不刪）；新增 03 自主檢查表、ZIP 內含請驗單 PNG；新增一鍵轉 PNG／分享、實測尺寸範本與紅綠燈、佇列 taskId 去重與退避、AbortController 取消前次查詢、打包壓縮與 revokeObjectURL。
+- **動了哪些檔案**：新增 `v2/modTabs.js`、`v2/modDim.js`、`v2/modPng.js`、`v2/tpl-config.js`、`v2/modtabs.css`、`v2/assets/html2canvas.min.js`；修改 `v2/robust.js`、`v2/modC.js`、`v2/index.html`（版本字串）。
+- **風險點**：`inspectors` 由字串改陣列，所有讀取點改走 `V2DATA.inspectors()`；舊資料由 `normDB` 逐筆 try/catch 補值，不寫回 localStorage。
+- **上線（2026-12-18）**：已部署至 GitHub Pages `main`；390px 寬度分頁列第 5 顆（設定）已確認不再裁切（`@media (max-width:420px)` 將 `.v2-tab-tx` 縮為 10px，320～414px 實測皆完整顯示）。
+
+---
+
 ## 20261210a — 六項漏洞修補 + 三個模組優化
 
 - **改了什麼**：修補競態與切表污染、Object URL 記憶體洩漏、離線佇列冪等與指數退避、範本表頭／單列分層、切表未同步提示、Drive 自檢殘留清理；新增模組 A（預排編號＋一鍵打卡＋連拍雙按鈕＋快捷 caption）、模組 B（抓圖隔離與防重複徽章）、模組 C（三合一表單套版）。

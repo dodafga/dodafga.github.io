@@ -175,11 +175,17 @@
     var main = document.getElementById("main");
     if (!main) return;
     var old = document.getElementById("modaCard");
-    if (old) old.remove();
     var tbl = main.querySelector("table.rec-tbl");
     if (!tbl) return;
+    /* 20261218c：內容未變就不重建，避免每次 mutation 重繪造成畫面抖動 */
+    var sig = (sh.id || "") + "|" + (sh.records || []).map(function (r) {
+      return (r.id || "") + ":" + (r.no || "") + ":" + statusOf(sh, r);
+    }).join(",") + "|" + uiState.pre + "|" + uiState.insp + "|" + uiState.sup;
+    if (old && old.getAttribute("data-moda-sig") === sig) return;
+    if (old) old.remove();
     var host = tbl.closest(".subcard") || tbl.parentNode;
     var card = buildPanel(sh);
+    card.setAttribute("data-moda-sig", sig);
     if (host && host.parentNode) host.parentNode.insertBefore(card, host);
     else main.appendChild(card);
   }

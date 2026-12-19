@@ -1,23 +1,26 @@
-/* v2/modTabs.js — 版面重做：依流程圖三階段分頁（SPEC-20261218b）
- * 3 分頁：① 報驗（前一天）／② 查驗（當日）／③ 打包（查驗後）
- * 設定（表頭欄位、檢驗項目範本、表識別、資料表結構）改由頁首 ⚙ 開啟，不佔分頁。
- * 原則：只改父節點與顯示，不改既有 id/class/CSS 變數；overlay（相機、抓圖）不搬。
+/* v2/modTabs.js — 20261218c 版面引擎（重寫）
+ * 設計：不搬動 DOM、不重排節點；只標記 data-v2-stage / data-v2-ord，
+ *       由 layout.css 依 body[data-v2-stage] 決定顯示與順序 → 零抖動。
+ * 三階段：t1 報驗（前一天）／t2 查驗（當日）／t3 打包（查驗後）
+ * 設定：頁首 ⚙ → 底部面板（set），不佔分頁。
  * 必須排在 modA.js / modC.js 之前載入。
  */
 (function (global) {
   "use strict";
 
-  var VERSION = "20261218b";
-  var TABS = [
-    { id: "t1", icon: "📤", label: "報驗", sub: "前一天" },
-    { id: "t2", icon: "📷", label: "查驗", sub: "當日" },
-    { id: "t3", icon: "📦", label: "打包", sub: "查驗後" }
+  var VERSION = "20261218c";
+  var STAGES = [
+    { id: "t1", no: "STEP 1", label: "報驗", sub: "前一天" },
+    { id: "t2", no: "STEP 2", label: "查驗", sub: "當日" },
+    { id: "t3", no: "STEP 3", label: "打包", sub: "查驗後" }
   ];
-  var STAGE = {
-    t1: { no: "階段 1", when: "前一天", what: "勾選隔天要查驗的編號 → 設定預定時間 → 產 PNG 通知監造" },
-    t2: { no: "階段 2", when: "查驗當日", what: "鎖定編號 → 一鍵打卡 → 填實測尺寸 → 拍照／同步 APP 照片" },
-    t3: { no: "階段 3", when: "查驗後", what: "匯出前健檢 → 一鍵匯出全套 ZIP → 回填監造編號並鎖定" }
+  var RIBBON = {
+    t1: { b: "階段 1 · 前一天", t: "勾選隔天要查驗的編號 → 設定預定時間 → 產 PNG 通知監造" },
+    t2: { b: "階段 2 · 查驗當日", t: "鎖定編號 → 一鍵打卡 → 填實測尺寸 → 拍照／同步 APP 照片" },
+    t3: { b: "階段 3 · 查驗後", t: "匯出前健檢 → 一鍵匯出全套 ZIP → 回填監造編號並鎖定" },
+    set: { b: "⚙ 設定", t: "表頭欄位、表識別、檢驗項目範本。改完按「返回工作流程」。" }
   };
+
   var cur = "t1";
   var setMode = false;
   var curNo = "";
@@ -39,31 +42,36 @@
   function save() { try { localStorage.setItem("v2-sheets-v1", JSON.stringify(db())); } catch (e) {} }
 
   /* ============================================================
-     分頁列（3 項）＋ 頁首設定齒輪
+     階段列（sticky，位於 header 下方）
      ============================================================ */
-  function ensureBar() {
-    var bar = document.getElementById("tabBar");
+  function ensureStageBar() {
+    var bar = document.getElementById("v2StageBar");
     if (bar) return bar;
-    bar = document.createElement("nav");
-    bar.id = "tabBar";
-    bar.className = "v2-tabbar";
-    bar.setAttribute("role", "tablist");
-    bar.innerHTML = TABS.map(function (t) {
-      return '<button type="button" class="v2-tab" role="tab" data-v2tab="' + t.id + '">' +
-        '<span class="v2-tab-ico">' + t.icon + '</span>' +
-        '<span class="v2-tab-tx">' + t.label + '</span>' +
-        '<span class="v2-tab-sub">' + t.sub + '</span></button>';
-    }).join("");
-    document.body.appendChild(bar);
+    bar = document.createElement("div");
+    bar.id = "v2StageBar";
+    bar.innerHTML =
+      '<div class="v2-seg" role="tablist">' +
+      STAGES.map(function (s) {
+        return '<button type="button" class="v2-seg-btn" role="tab" data-v2stage="' + s.id + '">' +
+          '<span class="s-no">' + s.no + '</span>' +
+          '<span class="s-tx">' + s.label + '</span>' +
+          '<span class="s-sub">' + s.sub + '</span></button>';
+      }).join("") +
+      '</div>' +
+      '<div class="v2-ribbon" id="v2Ribbon"></div>';
+    var top = document.querySelector("header.top");
+    if (top && top.parentNode) top.parentNode.insertBefore(bar, top.nextSibling);
+    else document.body.insertBefore(bar, document.body.firstChild);
     bar.addEventListener("click", function (ev) {
-      var b = ev.target && ev.target.closest ? ev.target.closest("[data-v2tab]") : null;
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-v2stage]") : null;
       if (!b) return;
       ev.preventDefault();
       setMode = false;
-      show(b.getAttribute("data-v2tab"));
+      show(b.getAttribute("data-v2stage"));
     });
     return bar;
   }
+
   function ensureGear() {
     if (document.getElementById("v2Gear")) return;
     var row = document.querySelector(".top-row");
@@ -72,37 +80,58 @@
     b.type = "button";
     b.id = "v2Gear";
     b.className = "v2-gear";
-    b.title = "設定（表頭欄位／檢驗項目範本／表識別）";
+    b.title = "設定";
     b.setAttribute("aria-label", "設定");
     b.textContent = "⚙";
     b.addEventListener("click", function (ev) {
       ev.preventDefault();
       setMode = !setMode;
       apply();
-      try { global.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+      try { global.scrollTo({ top: 0, behavior: "auto" }); } catch (e) {}
     });
     var spacer = row.querySelector(".top-spacer");
     if (spacer && spacer.nextSibling) row.insertBefore(b, spacer.nextSibling);
     else row.appendChild(b);
   }
-  function paintBar() {
-    var bar = ensureBar();
-    Array.prototype.forEach.call(bar.querySelectorAll("[data-v2tab]"), function (b) {
-      var on = !setMode && b.getAttribute("data-v2tab") === cur;
+
+  function ensureSetSheet() {
+    var el = document.getElementById("v2SetSheet");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "v2SetSheet";
+    el.innerHTML =
+      '<div class="v2-sheet-grip"></div>' +
+      '<div class="v2-sheet-row">' +
+      '<div><div class="t">⚙ 設定模式</div><div class="s">表頭欄位／表識別／檢驗項目範本</div></div>' +
+      '<div class="spacer"></div>' +
+      '<button type="button" class="btn primary sm" data-v2act="backflow">← 返回工作流程</button>' +
+      '</div>';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function paintChrome() {
+    var bar = ensureStageBar();
+    Array.prototype.forEach.call(bar.querySelectorAll("[data-v2stage]"), function (b) {
+      var on = !setMode && b.getAttribute("data-v2stage") === cur;
       b.classList.toggle("on", on);
       b.setAttribute("aria-selected", on ? "true" : "false");
     });
+    var rb = document.getElementById("v2Ribbon");
+    if (rb) {
+      var r = RIBBON[setMode ? "set" : cur] || RIBBON.t1;
+      rb.innerHTML = '<b>' + r.b + '</b><span>' + r.t + '</span>';
+    }
     var g = document.getElementById("v2Gear");
     if (g) g.classList.toggle("on", setMode);
   }
 
   /* ============================================================
-     區塊分類：依 DOM 特徵把既有區塊歸到 3 分頁或設定
+     區塊歸類（只設屬性，不搬 DOM）
      ============================================================ */
   function classify(el) {
     if (!el || el.nodeType !== 1) return null;
-    if (el.id === "v2StageHint") return "hint";
-    if (el.id === "v2SetBar") return "setbar";
+    if (el.id === "v2StageHint" || el.id === "v2SetBar") return null;
     if (el.id === "modaCard") return "t2";
     if (el.id === "modcBar") return "t3";
     if (el.id === "cpSheetIdCard") return "set";
@@ -114,7 +143,6 @@
     if (el.classList.contains("edit-panel")) return "set";
     if (el.classList.contains("cam-entry")) return "t2";
     if (el.classList.contains("btnrow")) return "t3";
-    if (el.classList.contains("v2-block")) return el.getAttribute("data-v2-block");
     if (el.classList.contains("subcard")) {
       var t = (el.querySelector(".subcard-t") || {}).textContent || "";
       if (t.indexOf("表頭") >= 0) return "t1";
@@ -130,17 +158,14 @@
     return null;
   }
 
-  /* 各分頁內的前後順序（數字小者在上） */
-  function ordOf(el, tab) {
-    if (el.id === "v2StageHint") return 0;
-    if (el.id === "v2SetBar") return 0;
-    if (tab === "t1") {
+  function ordOf(el, stage) {
+    if (stage === "t1") {
       if (el.classList.contains("subcard") && (el.querySelector(".subcard-t") || {}).textContent.indexOf("表頭") >= 0) return 1;
       if (el.classList.contains("subcard") && (el.querySelector(".subcard-t") || {}).textContent.indexOf("查驗記錄表") >= 0) return 2;
       if (el.id === "v2P2") return 3;
       if (el.id === "v2P2Prev") return 4;
     }
-    if (tab === "t2") {
+    if (stage === "t2") {
       if (el.id === "v2P3") return 1;
       if (el.id === "modaCard") return 2;
       if (el.id === "v2Dim") return 3;
@@ -149,12 +174,12 @@
       if (el.classList.contains("cp-toolbar")) return 6;
       if (el.classList.contains("subcard") && (el.querySelector(".subcard-t") || {}).textContent.indexOf("材料管控表") >= 0) return 7;
     }
-    if (tab === "t3") {
+    if (stage === "t3") {
       if (el.id === "modcBar") return 1;
       if (el.id === "v2P4") return 2;
       if (el.classList.contains("btnrow")) return 3;
     }
-    if (tab === "set") {
+    if (stage === "set") {
       if (el.classList.contains("edit-panel")) return 1;
       if (el.id === "cpSheetIdCard") return 2;
       if (el.classList.contains("subcard") && (el.querySelector(".subcard-t") || {}).textContent.indexOf("第一層") >= 0) return 3;
@@ -163,96 +188,61 @@
     return 50;
   }
 
-  function ensureHint(body) {
-    var el = document.getElementById("v2StageHint");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "v2StageHint";
-      el.className = "v2-stage-hint";
-      body.insertBefore(el, body.firstChild);
-    }
-    if (setMode) {
-      el.innerHTML = '<div class="v2-sh-no">⚙ 設定</div>' +
-        '<div class="v2-sh-tx">表頭欄位、檢驗項目範本、表識別與資料表結構。改完按右上角 ⚙ 或下方「返回」回到工作流程。</div>';
-    } else {
-      var s = STAGE[cur] || STAGE.t1;
-      el.innerHTML = '<div class="v2-sh-no">' + s.no + ' · ' + s.when + '</div>' +
-        '<div class="v2-sh-tx">' + s.what + '</div>';
-    }
-    return el;
-  }
-  function ensureSetBar(body) {
-    var el = document.getElementById("v2SetBar");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "v2SetBar";
-      el.className = "v2-setbar";
-      el.innerHTML = '<button type="button" class="btn ghost sm" data-v2act="backflow">← 返回工作流程</button>' +
-        '<span class="v2-setbar-tx">設定模式（不佔分頁）</span>';
-      body.insertBefore(el, body.firstChild);
-    }
-    return el;
-  }
-
+  /* ============================================================
+     套用（idempotent：只有變更才寫 DOM）
+     ============================================================ */
   function apply() {
     var d = db();
     if (!d) return;
     var main = document.getElementById("main");
     if (!main) return;
     ensureGear();
-    paintBar();
-    /* 非記錄表頁面（forms/info/cam/cloud）不套分頁過濾，分頁列隱藏 */
-    if (d.page !== "sheet") {
-      var tb = document.getElementById("tabBar");
-      if (tb) tb.classList.add("v2-hidden");
-      var g0 = document.getElementById("v2Gear");
-      if (g0) g0.classList.add("v2-hidden");
-      Array.prototype.forEach.call(main.querySelectorAll("[data-v2-block]"), function (el) {
-        el.classList.remove("v2-hidden");
-      });
+    ensureSetSheet();
+    ensureStageBar();
+
+    var page = d.page || "sheet";
+    if (document.body.getAttribute("data-v2-page") !== page) document.body.setAttribute("data-v2-page", page);
+
+    if (page !== "sheet") {
+      if (document.body.getAttribute("data-v2-stage") !== "") document.body.setAttribute("data-v2-stage", "");
       return;
     }
-    var tb2 = document.getElementById("tabBar");
-    if (tb2) tb2.classList.remove("v2-hidden");
-    var g1 = document.getElementById("v2Gear");
-    if (g1) g1.classList.remove("v2-hidden");
+    var stage = setMode ? "set" : cur;
+    if (document.body.getAttribute("data-v2-stage") !== stage) document.body.setAttribute("data-v2-stage", stage);
+    paintChrome();
+
     var card = main.querySelector("section.card");
     if (!card) return;
     var body = card.querySelector(".card-b") || card;
-    ensureHint(body);
-    if (setMode) ensureSetBar(body);
-    var kids = Array.prototype.slice.call(body.children);
-    kids.forEach(function (el) {
-      var tab = classify(el);
-      if (!tab) return;
-      if (tab === "hint") { el.classList.remove("v2-hidden"); return; }
-      if (tab === "setbar") { el.classList.toggle("v2-hidden", !setMode); return; }
-      el.setAttribute("data-v2-block", tab);
-      var show = setMode ? (tab === "set") : (tab === cur);
-      el.classList.toggle("v2-hidden", !show);
-    });
-    var head = card.querySelector(".card-h");
-    if (head) head.classList.remove("v2-hidden");
-    reorder(body);
+    var kids = body.children;
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      var st = classify(el);
+      if (!st) continue;
+      if (el.getAttribute("data-v2-stage") !== st) el.setAttribute("data-v2-stage", st);
+      var o = String(ordOf(el, st));
+      if (el.getAttribute("data-v2-ord") !== o) el.setAttribute("data-v2-ord", o);
+    }
     addRowCamButtons();
     applyLocked(body);
   }
 
-  /* 規格 2.3：status=locked → 唯讀（不隱藏區塊，只停用輸入） */
   function applyLocked(body) {
     var sh = curSheet();
     if (!sh) return;
     var locked = (global.V2DATA && global.V2DATA.status(sh)) === "locked";
     var els = body.querySelectorAll("input, select, textarea");
     Array.prototype.forEach.call(els, function (el) {
-      if (el.closest("#v2P4")) return;          /* 打包頁仍可重新下載 ZIP */
+      if (el.closest("#v2P4")) return;
       if (el.getAttribute("data-v2act") === "unlock") return;
-      if (locked) { el.setAttribute("disabled", "disabled"); el.classList.add("v2-ro"); }
-      else if (el.classList.contains("v2-ro")) { el.removeAttribute("disabled"); el.classList.remove("v2-ro"); }
+      if (locked) {
+        if (!el.disabled) { el.setAttribute("disabled", "disabled"); el.classList.add("v2-ro"); }
+      } else if (el.classList.contains("v2-ro")) {
+        el.removeAttribute("disabled"); el.classList.remove("v2-ro");
+      }
     });
   }
 
-  /* 列操作新增「拍這號」（Deep Link），不改既有按鈕 */
   function addRowCamButtons() {
     var rows = document.querySelectorAll("table.rec-tbl tbody tr");
     Array.prototype.forEach.call(rows, function (tr) {
@@ -274,16 +264,19 @@
   }
 
   /* ============================================================
-     新區塊：報驗批次 / 請驗單預覽 / 當前編號 / 打包 / 範本
+     新區塊
      ============================================================ */
-  function block(id, tab, html) {
+  function block(id, stage, html) {
     var el = document.getElementById(id);
     if (!el) {
       el = document.createElement("div");
       el.id = id;
       el.className = "subcard v2-block";
-      el.setAttribute("data-v2-block", tab);
     }
+    if (el.getAttribute("data-v2-stage") !== stage) el.setAttribute("data-v2-stage", stage);
+    /* 內容未變就不寫 innerHTML → 不觸發 mutation、不抖動 */
+    if (el.getAttribute("data-v2-sig") === html) return el;
+    el.setAttribute("data-v2-sig", html);
     el.innerHTML = html;
     return el;
   }
@@ -319,14 +312,17 @@
       el = document.createElement("div");
       el.id = "v2P2Prev";
       el.className = "subcard v2-block";
-      el.setAttribute("data-v2-block", "t1");
     }
+    if (el.getAttribute("data-v2-stage") !== "t1") el.setAttribute("data-v2-stage", "t1");
     var inner = (global.V2MODPNG && global.V2MODPNG.buildPreview)
       ? global.V2MODPNG.buildPreview(sh)
       : '<div class="tbl-empty boxed">預覽模組未載入。</div>';
-    el.innerHTML = '<div class="subcard-h"><div class="subcard-t">📄 F-24-19 請驗單預覽</div>' +
+    var html = '<div class="subcard-h"><div class="subcard-t">📄 F-24-19 請驗單預覽</div>' +
       '<div class="spacer"></div><div class="badge sm">A4 直式</div></div>' +
       '<div class="v2-prev-wrap">' + inner + '</div>';
+    if (el.getAttribute("data-v2-sig") === html) return el;
+    el.setAttribute("data-v2-sig", html);
+    el.innerHTML = html;
     return el;
   }
 
@@ -393,26 +389,11 @@
     var body = card.querySelector(".card-b") || card;
 
     var p2 = renderP2(sh), p2p = renderP2Prev(sh), p3 = renderP3(sh), p4 = renderP4(sh), p5 = renderP5(sh);
-    if (!p2.parentNode) body.insertBefore(p2, body.firstChild);
-    if (!p2p.parentNode) body.insertBefore(p2p, p2.nextSibling);
-    if (!p3.parentNode) body.insertBefore(p3, p2p.nextSibling);
-    if (!p4.parentNode) body.insertBefore(p4, p3.nextSibling);
+    if (!p2.parentNode) body.appendChild(p2);
+    if (!p2p.parentNode) body.appendChild(p2p);
+    if (!p3.parentNode) body.appendChild(p3);
+    if (!p4.parentNode) body.appendChild(p4);
     if (!p5.parentNode) body.appendChild(p5);
-    reorder(body);
-  }
-
-  /* 依分頁順序重排 body 子節點（同分頁內依 ordOf） */
-  function reorder(body) {
-    var order = { hint: 0, setbar: 1, t1: 2, t2: 3, t3: 4, set: 5 };
-    var kids = Array.prototype.slice.call(body.children);
-    var keyed = kids.map(function (el, i) {
-      var t = el.getAttribute("data-v2-block") || "";
-      return { el: el, k: order[t] == null ? 9 : order[t], o: ordOf(el, t), i: i };
-    });
-    keyed.sort(function (a, b) { return a.k - b.k || a.o - b.o || a.i - b.i; });
-    var changed = keyed.some(function (x, i) { return x.el !== kids[i]; });
-    if (!changed) return;
-    keyed.forEach(function (x) { body.appendChild(x.el); });
   }
 
   /* ============================================================
@@ -532,12 +513,12 @@
      對外 API
      ============================================================ */
   function show(id) {
-    if (!TABS.some(function (t) { return t.id === id; })) return;
+    if (!STAGES.some(function (t) { return t.id === id; })) return;
     cur = id;
     setMode = false;
     apply();
     listeners.forEach(function (cb) { try { cb(id); } catch (e) {} });
-    try { global.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+    try { global.scrollTo({ top: 0, behavior: "auto" }); } catch (e) {}
   }
   function current() { return cur; }
   function onChange(cb) { if (typeof cb === "function") listeners.push(cb); }
@@ -550,22 +531,22 @@
       pending = null;
       try { injectBlocks(); } catch (e) {}
       try { apply(); } catch (e) {}
-      setTimeout(function () { try { apply(); } catch (e) {} }, 120);
-    }, 70);
+    }, 60);
   }
   function boot() {
-    ensureBar();
+    ensureStageBar();
     ensureGear();
+    ensureSetSheet();
     var main = document.getElementById("main");
     if (main && global.MutationObserver) new MutationObserver(schedule).observe(main, { childList: true, subtree: true });
     schedule();
-    /* 其他模組（modA/modC/cloudpick）會在稍後重插區塊，定期補套一次 */
-    setInterval(function () { try { apply(); } catch (e) {} }, 600);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 
-  global.V2TABS = { version: VERSION, show: show, current: current, onChange: onChange, TABS: TABS, apply: apply,
+  global.V2TABS = {
+    version: VERSION, show: show, current: current, onChange: onChange, TABS: STAGES, apply: apply,
     openSettings: openSettings, isSettings: function () { return setMode; },
-    curNo: function () { return curNo; }, setCurNo: function (v) { curNo = v || ""; } };
+    curNo: function () { return curNo; }, setCurNo: function (v) { curNo = v || ""; }
+  };
 })(typeof window !== "undefined" ? window : this);

@@ -5,6 +5,14 @@
 
 ---
 
+## 20261218c — 版面打掉重練：全新 CSS 設計＋零抖動版面引擎
+
+- **改了什麼**：不再沿用舊版面樣式，新增 `v2/layout.css` 全新設計系統（中性灰底＋白卡＋單一橘色主色、16px 圓角、大觸控目標）；版面切換改由 CSS `body[data-v2-stage]`＋`order` 控制，JS 只標記 `data-v2-stage`／`data-v2-ord`，**不搬動 DOM**；`modTabs.js` 重寫為 3 階段（報驗／查驗／打包）＋頁首 ⚙ 底部設定面板；`modA.js`／`modDim.js`／`modTabs.js` 加入內容簽章（sig）比對，內容未變不重繪，消除畫面抖動（實測 2 秒內 mutation 由 330 次降為 0）；頁面 chips 改為可橫向滑動、header 不再 sticky（改由階段列 sticky），修正 390px 裁切與雙層 sticky 疊影。
+- **動了哪些檔案**：新增 `v2/layout.css`；重寫 `v2/modTabs.js`、`v2/modtabs.css`；修改 `v2/modA.js`（modaCard 簽章快取）、`v2/modDim.js`（區塊簽章快取、版號）、`v2/index.html`（版號 20261218c、載入 layout.css）、`v2/CHANGELOG.md`。
+- **風險點**：版面顯示完全依賴 `data-v2-stage` 屬性與 `layout.css` 的 `order` 規則，若日後新增區塊未歸類會落在 `order:50` 且不顯示；`modTabs.js` 以 MutationObserver（60ms debounce）補套，需維持在 modA／modC 之前載入。
+
+---
+
 ## 20261218b — 版面重做：依流程圖改為 3 階段分頁（報驗／查驗／打包）
 
 - **改了什麼**：取消 5 分頁，改為對應流程圖三階段的 3 分頁（① 報驗＝前一天、② 查驗＝當日、③ 打包＝查驗後），每頁上方加「階段提示條」說明此刻要做什麼；設定（表頭欄位、檢驗項目範本、表識別、資料表結構）移出分頁，改由頁首 ⚙ 開啟，並附「← 返回工作流程」。主要功能（打卡、實測尺寸紅綠燈、一鍵 PNG、匯出 ZIP、鎖定歸檔、抓圖）一律不變。

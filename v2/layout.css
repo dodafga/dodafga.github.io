@@ -1,0 +1,329 @@
+/* v2/layout.css — 20261218c 全新版面設計（不沿用舊版面樣式）
+ * 設計原則：
+ *   1. 版面切換只用 CSS（body[data-v2-stage] + order），JS 不搬動 DOM → 不抖動
+ *   2. 三階段流程（報驗／查驗／打包）＋ 設定以底部面板呈現
+ *   3. 單欄、大觸控目標、高對比
+ */
+
+:root {
+  --lx-bg: #F2F4F7;
+  --lx-surface: #FFFFFF;
+  --lx-surface-2: #F8FAFC;
+  --lx-ink: #101828;
+  --lx-ink-2: #344054;
+  --lx-muted: #667085;
+  --lx-line: #E4E7EC;
+  --lx-line-2: #D0D5DD;
+  --lx-accent: #D9480F;
+  --lx-accent-2: #B23A0B;
+  --lx-accent-soft: #FFF4EC;
+  --lx-ok: #067647;
+  --lx-ok-soft: #ECFDF3;
+  --lx-bad: #B42318;
+  --lx-bad-soft: #FEF3F2;
+  --lx-warn: #B54708;
+  --lx-warn-soft: #FFFAEB;
+  --lx-radius: 16px;
+  --lx-radius-sm: 10px;
+  --lx-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .04);
+  --lx-bar-h: 64px;
+}
+
+/* ---------- 基礎 ---------- */
+html, body { background: var(--lx-bg); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  color: var(--lx-ink);
+  padding-bottom: calc(var(--lx-bar-h) + env(safe-area-inset-bottom, 0px) + 24px);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 頂部列 ---------- */
+.top {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--lx-surface);
+  border-bottom: 1px solid var(--lx-line);
+  padding: 10px 14px 0;
+  box-shadow: none;
+}
+.top-row { gap: 10px; }
+.brand-badge {
+  width: 36px; height: 36px; flex: 0 0 36px;
+  border-radius: 12px;
+  background: var(--lx-accent);
+  color: #fff; font-size: 18px; font-weight: 800;
+}
+.brand-txt h1 { font-size: 16px; font-weight: 800; letter-spacing: .2px; }
+.brand-txt .sub { font-size: 11px; color: var(--lx-muted); }
+.openlink {
+  border: 1px solid var(--lx-line-2); border-radius: 999px;
+  padding: 5px 10px; font-size: 11.5px; color: var(--lx-ink-2);
+}
+.cloud-badge { border-radius: 999px; font-size: 11px; padding: 4px 8px; }
+
+/* 頁面切換 chips（沿用既有 DOM，重新配色） */
+.chips-nav { gap: 6px; margin-top: 8px; padding-bottom: 8px; }
+.navchip {
+  border-radius: 999px; border: 1px solid var(--lx-line);
+  background: var(--lx-surface-2); color: var(--lx-ink-2);
+  font-size: 12px; font-weight: 700; padding: 6px 12px;
+}
+.navchip.on { background: var(--lx-ink); border-color: var(--lx-ink); color: #fff; }
+.navchip.page { background: var(--lx-surface-2); border-color: var(--lx-line); }
+.navchip.page.on { background: var(--lx-ink); border-color: var(--lx-ink); color: #fff; }
+.navchip.page.cam { background: var(--lx-accent-soft); border-color: #F7D3BC; color: var(--lx-accent-2); }
+.navchip.page.cam.on { background: var(--lx-accent); border-color: var(--lx-accent); color: #fff; }
+.navchip.add { background: #fff; border-style: dashed; color: var(--lx-ink-2); }
+.navsep { background: var(--lx-line-2); }
+
+/* ---------- 階段列（新） ---------- */
+#v2StageBar {
+  position: sticky; top: 0; z-index: 25;
+  background: var(--lx-surface);
+  border-bottom: 1px solid var(--lx-line);
+  padding: 8px 12px 10px;
+  display: none;
+}
+body[data-v2-page="sheet"] #v2StageBar { display: block; }
+
+.v2-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--lx-surface-2);
+  border: 1px solid var(--lx-line);
+  border-radius: 14px;
+  padding: 4px;
+}
+.v2-seg-btn {
+  appearance: none; border: 0; background: transparent;
+  border-radius: 10px; padding: 8px 4px 7px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  font-family: inherit; color: var(--lx-muted); cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  min-width: 0;
+}
+.v2-seg-btn .s-no { font-size: 10px; font-weight: 800; letter-spacing: .06em; opacity: .75; }
+.v2-seg-btn .s-tx { font-size: 14px; font-weight: 800; line-height: 1.2; }
+.v2-seg-btn .s-sub { font-size: 10px; font-weight: 600; opacity: .8; }
+.v2-seg-btn.on {
+  background: var(--lx-surface);
+  color: var(--lx-accent-2);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .10);
+}
+.v2-seg-btn.on .s-no { color: var(--lx-accent); opacity: 1; }
+.v2-seg-btn:active { background: #EEF1F5; }
+
+.v2-ribbon {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 8px; padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--lx-accent-soft);
+  border: 1px solid #F7D3BC;
+  font-size: 11.5px; line-height: 1.5; color: #7A2E08;
+}
+.v2-ribbon b { flex: 0 0 auto; font-weight: 800; color: var(--lx-accent-2); }
+
+/* 設定模式：階段列改顯示設定提示 */
+body[data-v2-stage="set"] .v2-seg { display: none; }
+body[data-v2-stage="set"] .v2-ribbon { background: #EEF4FF; border-color: #C7D7FE; color: #1D3A8A; }
+body[data-v2-stage="set"] .v2-ribbon b { color: #1D3A8A; }
+
+/* ---------- 主內容 ---------- */
+.wrap { max-width: 1080px; padding: 12px 12px 30px; gap: 12px; }
+
+.card {
+  border-radius: var(--lx-radius);
+  border: 1px solid var(--lx-line);
+  box-shadow: var(--lx-shadow);
+  background: var(--lx-surface);
+  overflow: visible;
+}
+.card-h {
+  padding: 14px 14px 12px;
+  background: var(--lx-surface);
+  border-bottom: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius) var(--lx-radius) 0 0;
+  gap: 10px;
+}
+.card-h .hint { font-size: 11.5px; color: var(--lx-muted); line-height: 1.55; }
+.card-b { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+/* 區塊：以 order 排序，不用 JS 搬 DOM */
+.card-b > * { order: 50; }
+.card-b > [data-v2-stage] { display: none; }
+body[data-v2-stage="t1"] .card-b > [data-v2-stage="t1"],
+body[data-v2-stage="t2"] .card-b > [data-v2-stage="t2"],
+body[data-v2-stage="t3"] .card-b > [data-v2-stage="t3"],
+body[data-v2-stage="set"] .card-b > [data-v2-stage="set"] { display: block; }
+
+/* 各階段內順序 */
+.card-b > [data-v2-stage="t1"][data-v2-ord="1"] { order: 1; }
+.card-b > [data-v2-stage="t1"][data-v2-ord="2"] { order: 2; }
+.card-b > [data-v2-stage="t1"][data-v2-ord="3"] { order: 3; }
+.card-b > [data-v2-stage="t1"][data-v2-ord="4"] { order: 4; }
+.card-b > [data-v2-stage="t2"][data-v2-ord="1"] { order: 1; }
+.card-b > [data-v2-stage="t2"][data-v2-ord="2"] { order: 2; }
+.card-b > [data-v2-stage="t2"][data-v2-ord="3"] { order: 3; }
+.card-b > [data-v2-stage="t2"][data-v2-ord="4"] { order: 4; }
+.card-b > [data-v2-stage="t2"][data-v2-ord="5"] { order: 5; }
+.card-b > [data-v2-stage="t2"][data-v2-ord="6"] { order: 6; }
+.card-b > [data-v2-stage="t2"][data-v2-ord="7"] { order: 7; }
+.card-b > [data-v2-stage="t3"][data-v2-ord="1"] { order: 1; }
+.card-b > [data-v2-stage="t3"][data-v2-ord="2"] { order: 2; }
+.card-b > [data-v2-stage="t3"][data-v2-ord="3"] { order: 3; }
+.card-b > [data-v2-stage="set"][data-v2-ord="1"] { order: 1; }
+.card-b > [data-v2-stage="set"][data-v2-ord="2"] { order: 2; }
+.card-b > [data-v2-stage="set"][data-v2-ord="3"] { order: 3; }
+.card-b > [data-v2-stage="set"][data-v2-ord="4"] { order: 4; }
+
+/* ---------- 子卡 ---------- */
+.subcard {
+  background: var(--lx-surface);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-sm);
+  padding: 12px;
+  margin-bottom: 0;
+}
+.subcard-h { margin-bottom: 10px; gap: 8px; }
+.subcard-t { font-size: 13.5px; font-weight: 800; color: var(--lx-ink); letter-spacing: .1px; }
+.badge { background: var(--lx-surface-2); color: var(--lx-ink-2); border: 1px solid var(--lx-line); font-weight: 700; }
+.badge.sm { font-size: 10.5px; padding: 2px 8px; }
+.opt-state { background: var(--lx-warn-soft); color: var(--lx-warn); }
+.opt-state.locked { background: var(--lx-ok-soft); color: var(--lx-ok); }
+
+/* ---------- 按鈕 ---------- */
+.btn {
+  border-radius: 10px; border: 1px solid var(--lx-line-2);
+  background: var(--lx-surface); color: var(--lx-ink-2);
+  font-weight: 700; font-size: 13px; padding: 9px 14px;
+  transition: background .12s ease;
+}
+.btn:hover { background: var(--lx-surface-2); }
+.btn.primary { background: var(--lx-accent); border-color: var(--lx-accent); color: #fff; }
+.btn.primary:hover { background: var(--lx-accent-2); }
+.btn.ghost { background: var(--lx-surface); }
+.btn.sm { font-size: 12px; padding: 7px 11px; border-radius: 8px; }
+.btn.danger { color: var(--lx-bad); border-color: #FDA29B; }
+.btn.danger:hover { background: var(--lx-bad-soft); }
+
+/* ---------- 輸入 ---------- */
+input[type=text], input[type=date], input[type=number], input[type=datetime-local], select, textarea {
+  border-radius: 9px; border: 1px solid var(--lx-line-2);
+  background: #fff; color: var(--lx-ink); font-size: 14px;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--lx-accent);
+  box-shadow: 0 0 0 3px rgba(217, 72, 15, .14);
+}
+.cell-input { border-radius: 8px; font-size: 13px; padding: 7px 9px; }
+.proj-fld > span { font-size: 11px; font-weight: 700; color: var(--lx-muted); letter-spacing: .02em; }
+
+/* ---------- 表格 ---------- */
+.tbl-scroll { border: 1px solid var(--lx-line); border-radius: 10px; background: #fff; }
+.tbl th { background: var(--lx-surface-2); color: var(--lx-ink-2); font-size: 11.5px; font-weight: 800; border-bottom: 1px solid var(--lx-line); }
+.tbl td { border-bottom: 1px solid #F2F4F7; }
+.tbl tbody tr:hover { background: #FCFCFD; }
+.tbl-empty { color: var(--lx-muted); }
+.tbl-empty.boxed { border: 1px dashed var(--lx-line-2); border-radius: 10px; background: var(--lx-surface-2); }
+
+/* ---------- 新區塊樣式 ---------- */
+.v2-kv { border-bottom: 1px dashed var(--lx-line); font-size: 13px; }
+.v2-kv > span { color: var(--lx-muted); }
+.v2-kv > b { color: var(--lx-ink); }
+.v2-hint { color: var(--lx-muted); font-size: 11.5px; }
+.v2-ov b { color: var(--lx-accent-2); }
+
+.v2-st { border-radius: 999px; font-size: 11.5px; font-weight: 700; padding: 2px 9px; }
+.v2-st-draft { background: #F2F4F7; color: #475467; }
+.v2-st-notified { background: #EEF4FF; color: #1D3A8A; }
+.v2-st-inspecting { background: var(--lx-warn-soft); color: var(--lx-warn); }
+.v2-st-locked { background: var(--lx-ok-soft); color: var(--lx-ok); }
+
+.v2-lamp { border-radius: 999px; font-size: 11.5px; font-weight: 800; padding: 3px 9px; min-width: 56px; }
+.v2-lamp.ok { background: var(--lx-ok-soft); color: var(--lx-ok); }
+.v2-lamp.bad { background: var(--lx-bad-soft); color: var(--lx-bad); }
+.v2-lamp.na { background: #F2F4F7; color: var(--lx-muted); }
+
+/* 請驗單預覽 */
+.v2-prev-wrap { border-radius: 10px; }
+.v2-prev-wrap .v2-png-page { border: 1px solid var(--lx-line); border-radius: 8px; }
+
+/* 列操作「拍這號」 */
+.v2-cam-btn { border-radius: 8px; }
+
+/* ---------- 設定面板（底部滑出） ---------- */
+#v2SetSheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+  background: var(--lx-surface);
+  border-top: 1px solid var(--lx-line);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -8px 28px rgba(16, 24, 40, .16);
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  display: none;
+}
+body[data-v2-stage="set"] #v2SetSheet { display: block; }
+.v2-sheet-grip { width: 40px; height: 4px; border-radius: 999px; background: var(--lx-line-2); margin: 0 auto 8px; }
+.v2-sheet-row { display: flex; align-items: center; gap: 10px; }
+.v2-sheet-row .t { font-size: 13px; font-weight: 800; color: var(--lx-ink); }
+.v2-sheet-row .s { font-size: 11px; color: var(--lx-muted); }
+.v2-sheet-row .spacer { flex: 1 1 auto; }
+
+/* 齒輪 */
+.v2-gear {
+  width: 36px; height: 36px; border-radius: 11px;
+  border: 1px solid var(--lx-line-2); background: var(--lx-surface);
+  color: var(--lx-ink-2); font-size: 17px;
+}
+.v2-gear.on { background: var(--lx-ink); border-color: var(--lx-ink); color: #fff; }
+
+/* 唯讀 */
+.v2-ro { background: #F9FAFB !important; color: var(--lx-muted) !important; }
+
+/* 非記錄表頁：隱藏階段列與齒輪 */
+body:not([data-v2-page="sheet"]) #v2StageBar { display: none; }
+body:not([data-v2-page="sheet"]) #v2Gear { display: none; }
+body:not([data-v2-page="sheet"]) { padding-bottom: 24px; }
+
+/* 舊版殘留 class 保險 */
+.v2-hidden { display: none !important; }
+
+/* ---------- 窄版 ---------- */
+@media (max-width: 420px) {
+  .v2-seg-btn .s-tx { font-size: 13px; }
+  .v2-seg-btn .s-sub { font-size: 9.5px; }
+  .v2-ribbon { font-size: 11px; }
+  .card-b { padding: 10px; gap: 10px; }
+  .subcard { padding: 10px; }
+}
+
+/* 設定模式：顯示被鎖定隱藏的第一層（模板與計算式） */
+body[data-v2-stage="set"] .card-b > .locked-hide { display: block !important; }
+
+/* ---------- 20261218c 修正：頂部列與頁面 chips ---------- */
+/* header 不 sticky，改由階段列 sticky，避免兩層 sticky 疊在一起 */
+.top { position: static; padding: 8px 12px 0; }
+#v2StageBar { top: 0; }
+
+/* 頁面 chips 可橫向滑動，不再被裁切 */
+.chips-nav {
+  display: flex; flex-wrap: nowrap; overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 8px;
+}
+.chips-nav::-webkit-scrollbar { display: none; }
+.chips-nav .navchip { flex: 0 0 auto; white-space: nowrap; }
+
+/* 卡片標題列：標題與按鈕不擠壓 */
+.card-h { flex-wrap: wrap; }
+.card-h .card-h-main { min-width: 0; flex: 1 1 200px; }
+.card-h .btn { flex: 0 0 auto; white-space: nowrap; }
+.card-h .hint { font-size: 12px; line-height: 1.6; }
+
+/* 頂部列：品牌與右側按鈕不換行 */
+.top-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
+.brand-txt { min-width: 0; flex: 1 1 auto; }
+.brand-txt h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-txt .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-row .openlink, .top-row .cloud-badge { flex: 0 0 auto; white-space: nowrap; }

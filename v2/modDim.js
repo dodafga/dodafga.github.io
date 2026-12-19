@@ -5,7 +5,7 @@
 (function (global) {
   "use strict";
 
-  var VERSION = "20261218b";
+  var VERSION = "20261218c";
 
   function db() { try { return global.V2APP && global.V2APP.getDB ? global.V2APP.getDB() : null; } catch (e) { return null; } }
   function curSheet() {
@@ -88,7 +88,7 @@
       el = document.createElement("div");
       el.id = "v2Dim";
       el.className = "subcard v2-block";
-      el.setAttribute("data-v2-block", "t2");
+      el.setAttribute("data-v2-stage", "t2");
     }
     if (!rec) {
       el.innerHTML = '<div class="subcard-h"><div class="subcard-t">📏 實測尺寸</div></div>' +
@@ -130,7 +130,16 @@
     var card = main.querySelector("section.card");
     if (!card) return;
     var body = card.querySelector(".card-b") || card;
+    /* 20261218c：內容未變就不重繪，避免抖動 */
+    var curNo0 = (global.V2TABS && global.V2TABS.curNo && global.V2TABS.curNo()) || "";
+    var recs0 = (sh.records || []).filter(function (r) { return r && r.no; });
+    var rec0 = recs0.filter(function (r) { return String(r.no) === String(curNo0); })[0] || recs0[0] || null;
+    var sig = (sh.id || "") + "|" + (rec0 ? rec0.no : "") + "|" +
+      (rec0 && rec0.dimensions ? rec0.dimensions.map(function (d) { return (d.item || "") + ":" + (d.actual || "") + ":" + d.pass; }).join(",") : "");
+    var oldEl = document.getElementById("v2Dim");
+    if (oldEl && oldEl.getAttribute("data-dim-sig") === sig) return;
     var el = renderBlock(sh);
+    el.setAttribute("data-dim-sig", sig);
     var p3 = document.getElementById("v2P3");
     if (p3 && p3.parentNode === body) {
       if (el.parentNode !== body) body.insertBefore(el, p3.nextSibling);
